@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Plus, UserPlus, Edit2, X, Download, Upload, FolderOpen, Save, Check, ChevronDown, ChevronUp, Maximize, Trash2 } from 'lucide-react';
+import { Plus, UserPlus, Edit2, X, Download, Upload, FolderOpen, Save, Check, ChevronDown, ChevronUp, Maximize, Trash2, Maximize2, Minimize2 } from 'lucide-react';
 import { OrgChartWrapper, type OrgChartRef } from './components/OrgChartWrapper';
 import { Tooltip } from './components/Tooltip';
 import type { Member } from './types';
@@ -67,6 +67,44 @@ function App() {
     description: '',
     onConfirm: () => {},
   });
+
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Sync fullscreen state with native browser fullscreen
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+      // Trigger a window resize so that OrgChartWrapper correctly fits the new width/height
+      window.dispatchEvent(new Event('resize'));
+      setTimeout(() => {
+        chartRef.current?.fit();
+      }, 250);
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    document.addEventListener('mozfullscreenchange', handleFullscreenChange);
+    document.addEventListener('MSFullscreenChange', handleFullscreenChange);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('mozfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('MSFullscreenChange', handleFullscreenChange);
+    };
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch((err) => {
+        console.error('Error enabling full screen:', err);
+      });
+    } else {
+      document.exitFullscreen?.().catch((err) => {
+        console.error('Error exiting full screen:', err);
+      });
+    }
+  };
 
   // Sync state when chart changes
   useEffect(() => {
@@ -319,7 +357,7 @@ function App() {
 
 
   return (
-    <div className="app-container">
+    <div className={`app-container ${isFullscreen ? 'fullscreen-active' : ''}`}>
       <aside className="sidebar">
 
         <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem' }}>
@@ -394,6 +432,12 @@ function App() {
                 <Tooltip content="Fit to Screen" description="Auto-scale and center the chart to fit your window.">
                   <button onClick={() => chartRef.current?.fit()} className="icon-btn-secondary">
                     <Maximize size={18} />
+                  </button>
+                </Tooltip>
+
+                <Tooltip content="Full Screen" description="View the chart in immersive full screen mode.">
+                  <button onClick={toggleFullscreen} className="icon-btn-secondary">
+                    <Maximize2 size={18} />
                   </button>
                 </Tooltip>
 
@@ -555,6 +599,29 @@ function App() {
             onEdit={handleEditRequest}
             onDelete={handleDeleteRequest}
           />
+          {isFullscreen && (
+            <Tooltip content="Exit Full Screen" description="Return to standard layout.">
+              <button 
+                onClick={toggleFullscreen} 
+                className="icon-btn-secondary" 
+                style={{ 
+                  position: 'absolute', 
+                  top: '1.5rem', 
+                  right: '1.5rem', 
+                  zIndex: 50, 
+                  backgroundColor: 'rgba(30, 41, 59, 0.75)', 
+                  backdropFilter: 'blur(8px)', 
+                  borderColor: 'rgba(51, 65, 85, 0.8)',
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '12px',
+                  boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)'
+                }}
+              >
+                <Minimize2 size={24} style={{ color: 'white' }} />
+              </button>
+            </Tooltip>
+          )}
         </div>
       </main>
 

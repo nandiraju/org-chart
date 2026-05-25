@@ -36,6 +36,14 @@ html, body {
   overflow: hidden;
 }
 
+.app-container.fullscreen-active {
+  grid-template-columns: 1fr !important;
+}
+
+.app-container.fullscreen-active .sidebar {
+  display: none !important;
+}
+
 @media (max-width: 1024px) {
   .app-container {
     grid-template-columns: 1fr;
