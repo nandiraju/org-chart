@@ -224,14 +224,34 @@ function App() {
       try {
         const content = event.target?.result as string;
         const rows = content.split('\n').filter(r => r.trim());
+
+        const parseCSVLine = (line: string): string[] => {
+          const result: string[] = [];
+          let current = '';
+          let inQuotes = false;
+          for (let i = 0; i < line.length; i++) {
+            const char = line[i];
+            if (char === '"') {
+              inQuotes = !inQuotes;
+            } else if (char === ',' && !inQuotes) {
+              result.push(current);
+              current = '';
+            } else {
+              current += char;
+            }
+          }
+          result.push(current);
+          return result;
+        };
+
         const importedData: Member[] = rows.slice(1).map(row => {
-          const columns = row.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || [];
+          const columns = parseCSVLine(row);
           return {
-            id: columns[0]?.replace(/"/g, '') || '',
-            parentId: columns[1]?.replace(/"/g, '') || '',
-            name: columns[2]?.replace(/"/g, '') || '',
-            role: columns[3]?.replace(/"/g, '') || '',
-            imageUrl: columns[4]?.replace(/"/g, '') || DEFAULT_IMAGE,
+            id: columns[0]?.trim().replace(/^"|"$/g, '') || '',
+            parentId: columns[1]?.trim().replace(/^"|"$/g, '') || '',
+            name: columns[2]?.trim().replace(/^"|"$/g, '') || '',
+            role: columns[3]?.trim().replace(/^"|"$/g, '') || '',
+            imageUrl: columns[4]?.trim().replace(/^"|"$/g, '') || DEFAULT_IMAGE,
           };
         });
 
