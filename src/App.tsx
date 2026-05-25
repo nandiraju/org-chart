@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Plus, UserPlus, Edit2, X, Download, Upload, FolderOpen, Save, Check, ChevronDown, ChevronUp, Maximize, Trash2, Maximize2, Minimize2 } from 'lucide-react';
+import { Plus, UserPlus, Edit2, X, Download, Upload, FolderOpen, Save, Check, ChevronDown, ChevronUp, Maximize, Trash2, Maximize2, Minimize2, Search } from 'lucide-react';
 import { OrgChartWrapper, type OrgChartRef } from './components/OrgChartWrapper';
 import { Tooltip } from './components/Tooltip';
 import type { Member } from './types';
@@ -51,6 +51,8 @@ function App() {
     return (savedId && charts[savedId]) ? savedId : (availableIds[0] || 'default-chart');
   });
 
+  const [layout, setLayout] = useState<'top' | 'left' | 'bottom' | 'right'>('top');
+
   const activeChart = charts[currentChartId] || { data: initialData, name: 'New Chart' };
   const data = activeChart.data;
 
@@ -69,6 +71,19 @@ function App() {
   });
 
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchResults = searchQuery
+    ? data.filter(m => 
+        m.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+        m.role.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : [];
+
+  const handleSelectSearchResult = (member: Member) => {
+    chartRef.current?.highlightNode(member.id);
+    setSearchQuery(member.name);
+  };
 
   // Sync fullscreen state with native browser fullscreen
   useEffect(() => {
@@ -456,8 +471,94 @@ function App() {
                 </Tooltip>
               </div>
             </div>
+
+            <div>
+              <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', opacity: 0.6, letterSpacing: '0.05em', marginBottom: '0.5rem', display: 'block' }}>Layout Orientation</span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.25rem', backgroundColor: '#0f172a', padding: '0.25rem', borderRadius: '8px', border: '1px solid #334155' }}>
+                {(['top', 'left', 'right', 'bottom'] as const).map((l) => (
+                  <button
+                    key={l}
+                    onClick={() => {
+                      setLayout(l);
+                      setTimeout(() => {
+                        chartRef.current?.fit();
+                      }, 250);
+                    }}
+                    style={{
+                      background: layout === l ? '#3b82f6' : 'none',
+                      border: 'none',
+                      borderRadius: '6px',
+                      color: layout === l ? 'white' : '#94a3b8',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      padding: '0.5rem 0',
+                      cursor: 'pointer',
+                      textTransform: 'capitalize',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </nav>
+
+        <div style={{ position: 'relative', marginBottom: '1.5rem' }}>
+          <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', opacity: 0.6, letterSpacing: '0.05em', marginBottom: '0.5rem', display: 'block' }}>Search Members</span>
+          <div style={{ position: 'relative' }}>
+            <input 
+              type="text" 
+              placeholder="Search by name or role..." 
+              className="form-input" 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ width: '100%', paddingLeft: '2.5rem', paddingRight: searchQuery ? '2.5rem' : '1rem', boxSizing: 'border-box' }}
+            />
+            <div style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', opacity: 0.5, display: 'flex', alignItems: 'center' }}>
+              <Search size={18} />
+            </div>
+            {searchQuery && (
+              <button 
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  chartRef.current?.highlightNode(null);
+                }}
+                style={{ position: 'absolute', right: '0.875rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+
+          {/* Search Results Dropdown */}
+          {searchQuery && searchResults.length > 0 && (
+            <div style={{ position: 'absolute', left: 0, right: 0, top: '100%', marginTop: '0.25rem', backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', zIndex: 100, maxHeight: '200px', overflowY: 'auto', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)' }}>
+              {searchResults.map(member => (
+                <div 
+                  key={member.id} 
+                  onClick={() => handleSelectSearchResult(member)}
+                  style={{ padding: '0.75rem 1rem', cursor: 'pointer', borderBottom: '1px solid #334155', display: 'flex', gap: '0.75rem', alignItems: 'center', transition: 'background-color 0.2s' }}
+                  onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#334155'}
+                  onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                >
+                  <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundImage: `url(${member.imageUrl || DEFAULT_IMAGE})`, backgroundSize: 'cover', backgroundPosition: 'center', border: '1px solid #3b82f6' }} />
+                  <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+                    <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'white', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{member.name}</span>
+                    <span style={{ fontSize: '0.75rem', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{member.role}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {searchQuery && searchResults.length === 0 && (
+            <div style={{ position: 'absolute', left: 0, right: 0, top: '100%', marginTop: '0.25rem', backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', zIndex: 100, padding: '1rem', color: '#94a3b8', fontSize: '0.875rem', textAlign: 'center', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)' }}>
+              No results found
+            </div>
+          )}
+        </div>
 
         {editingMember ? (
           <div className="form-container animate-fade-in" style={{ backgroundColor: '#1e293b', padding: '1.5rem', borderRadius: '12px', border: '1px solid #3b82f6' }}>
@@ -595,6 +696,7 @@ function App() {
           <OrgChartWrapper 
             ref={chartRef}
             data={data} 
+            layout={layout}
             onNodeClick={handleNodeClick} 
             onEdit={handleEditRequest}
             onDelete={handleDeleteRequest}

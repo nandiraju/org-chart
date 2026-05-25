@@ -7,15 +7,17 @@ interface Props {
   onNodeClick: (node: any) => void;
   onEdit: (member: Member) => void;
   onDelete: (id: string) => void;
+  layout?: 'top' | 'left' | 'bottom' | 'right';
 }
 
 export interface OrgChartRef {
   expandAll: () => void;
   collapseAll: () => void;
   fit: () => void;
+  highlightNode: (id: string | null) => void;
 }
 
-export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(({ data, onNodeClick, onEdit, onDelete }, ref) => {
+export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(({ data, onNodeClick, onEdit, onDelete, layout = 'top' }, ref) => {
   const d3Container = useRef<HTMLDivElement>(null);
   const chartRef = useRef<OrgChart | null>(null);
 
@@ -28,6 +30,29 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(({ data, onNodeCli
     },
     fit: () => {
       if (chartRef.current) (chartRef.current as any).fit().render();
+    },
+    highlightNode: (id: string | null) => {
+      if (chartRef.current) {
+        const chart = chartRef.current as any;
+        chart.clearHighlighting();
+        if (id) {
+          // Recursively expand parents to ensure target is visible
+          let currentId: string | null = id;
+          while (currentId) {
+            const member = data.find(m => m.id === currentId);
+            if (member && member.parentId) {
+              chart.setExpanded(member.parentId, true);
+              currentId = member.parentId;
+            } else {
+              currentId = null;
+            }
+          }
+          chart.setHighlighted(id).render();
+          chart.center(id);
+        } else {
+          chart.render();
+        }
+      }
     }
   }));
 
@@ -43,6 +68,7 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(({ data, onNodeCli
         (chartRef.current as any)
           .container(d3Container.current)
           .data(data)
+          .layout(layout)
           .svgWidth(containerRect.width)
           .svgHeight(containerRect.height)
           .rootMargin(0)
@@ -114,7 +140,7 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(({ data, onNodeCli
         window.removeEventListener('resize', handleResize);
       };
     }
-  }, [data, onNodeClick, onEdit, onDelete]);
+  }, [data, onNodeClick, onEdit, onDelete, layout]);
 
   return (
     <div className="org-chart-container" ref={d3Container} style={{ height: '100%', width: '100%', backgroundColor: '#0f172a', borderRadius: '0', overflow: 'hidden' }} />
