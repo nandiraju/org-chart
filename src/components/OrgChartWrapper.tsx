@@ -81,7 +81,6 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(({ data, onNodeCli
             onNodeClick(d);
           })
           .nodeContent((d: any) => {
-            // ... existing node content logic ...
             const color = '#FFFFFF';
             const name = d.data?.name || 'Unknown';
             const role = d.data?.role || 'No Role';
@@ -92,11 +91,10 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(({ data, onNodeCli
             return `
               <div style="font-family: 'Poppins', sans-serif; background-color: #1e293b; border: 1px solid #334155; border-radius: 12px; width: ${
                 d.width
-              }px; height: ${d.height}px; color: ${color}; overflow: visible; display: flex; flex-direction: column; justify-content: center; align-items: center; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); position: relative; padding-top: 20px; box-sizing: border-box;">
-                <div style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); width: 44px; height: 44px; border-radius: 50%; border: 2px solid #3b82f6; background-image: url('${imageUrl}'); background-size: cover; background-position: center; background-color: #1e293b; z-index: 10;"></div>
+              }px; height: ${d.height}px; color: ${color}; overflow: visible; display: flex; flex-direction: column; align-items: center; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); padding: 12px; box-sizing: border-box;">
                 
-                <!-- Action Buttons -->
-                <div style="position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; z-index: 20;">
+                <!-- Action Buttons (Flex-aligned at the top-right without absolute positioning) -->
+                <div style="width: 100%; display: flex; justify-content: flex-end; gap: 8px; margin-top: -2px; margin-bottom: 2px;">
                    <div onclick="event.stopPropagation(); window.editMember('${id}')" style="background: #334155; border-radius: 4px; color: #94a3b8; cursor: pointer; padding: 6px; display: flex; align-items: center; justify-content: center; transition: all 0.2s;" onmouseover="this.style.color='#3b82f6'; this.style.background='#1e293b'" onmouseout="this.style.color='#94a3b8'; this.style.background='#334155'">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
                    </div>
@@ -105,6 +103,10 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(({ data, onNodeCli
                    </div>
                 </div>
 
+                <!-- Avatar Image (Overflows top border via negative margin, no absolute/transform styles) -->
+                <div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #3b82f6; background-image: url('${imageUrl}'); background-size: cover; background-position: center; background-color: #1e293b; margin-top: -30px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+
+                <!-- Member details -->
                 <div style="font-weight: 700; font-size: 16px; text-align: center; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; box-sizing: border-box; margin-bottom: 4px;">${name}</div>
                 <div style="font-size: 13px; color: #94a3b8; text-align: center; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; box-sizing: border-box;">${role}</div>
               </div>
