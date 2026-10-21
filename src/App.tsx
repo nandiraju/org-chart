@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Download, FolderOpen, Maximize, Maximize2, Minimize2, Moon, Plus, Save, Search, Sun, Trash2, Upload, X } from 'lucide-react';
+import { Minimize2 } from 'lucide-react';
 import { OrgChartWrapper, type OrgChartRef } from './components/OrgChartWrapper';
 import { Tooltip } from './components/Tooltip';
 import { Modal, type ModalConfig } from './components/Modal';
 import { MemberForm, type MemberDraft } from './components/MemberForm';
+import { TopBar } from './components/TopBar';
+import { SearchBox } from './components/SearchBox';
 import type { Layout, Member, SavedChart, Theme } from './types';
-import { avatarFor, safeImageUrl } from './lib/html';
+import { safeImageUrl } from './lib/html';
 import { membersToCSV, parseMembersCSV } from './lib/csv';
 import { generateId, getRoots, getValidParentOptions, removeMemberCascade, validateHierarchy } from './lib/tree';
 import {
@@ -21,16 +23,7 @@ import {
 
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
-const sectionLabel: React.CSSProperties = {
-  fontSize: '0.65rem',
-  textTransform: 'uppercase',
-  opacity: 0.6,
-  letterSpacing: '0.05em',
-  marginBottom: '0.5rem',
-  display: 'block',
-};
-
-const EMPTY_DRAFT: MemberDraft = { name: '', role: '', imageUrl: '', details: '', parentId: '' };
+type MemberDialogState = { mode: 'add' } | { mode: 'edit'; id: string } | null;
 
 function draftToMember(draft: MemberDraft, id: string): Member {
   const member: Member = { id, parentId: draft.parentId, name: draft.name.trim(), role: draft.role.trim() };
@@ -58,17 +51,17 @@ function App() {
   const currentChartId = charts[requestedChartId] ? requestedChartId : Object.keys(charts)[0] ?? requestedChartId;
 
   const [selectedParentId, setSelectedParentId] = useState('');
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [memberDialog, setMemberDialog] = useState<MemberDialogState>(null);
   const [showSavedFeedback, setShowSavedFeedback] = useState(false);
   const [modal, setModal] = useState<(ModalConfig & { key: number }) | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
 
   const activeChart: SavedChart | undefined = charts[currentChartId];
   const data = useMemo(() => activeChart?.data ?? [], [activeChart]);
   const roots = useMemo(() => getRoots(data), [data]);
+  const editingId = memberDialog?.mode === 'edit' ? memberDialog.id : null;
   const editingMember = editingId ? data.find(m => m.id === editingId) ?? null : null;
+  const closeMemberDialog = useCallback(() => setMemberDialog(null), []);
 
   // Derived (not synced via effect): fall back to the root when the selection is gone.
   const parentId = data.some(m => m.id === selectedParentId) ? selectedParentId : roots[0]?.id ?? '';
@@ -123,57 +116,38 @@ function App() {
 
   const switchChart = (id: string) => {
     setCurrentChartId(id);
-    setEditingId(null);
-    setSearchQuery('');
-    setSearchOpen(false);
-  };
-
-  // ---------- Search ----------
-  const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return data.filter(m => m.name.toLowerCase().includes(q) || m.role.toLowerCase().includes(q)).slice(0, 50);
-  }, [data, searchQuery]);
-
-  const handleSelectSearchResult = (member: Member) => {
-    chartRef.current?.highlightNode(member.id);
-    setSearchQuery(member.name);
-    setSearchOpen(false);
-  };
-
-  const clearSearch = () => {
-    setSearchQuery('');
-    setSearchOpen(false);
-    chartRef.current?.highlightNode(null);
+    setMemberDialog(null);
   };
 
   // ---------- Member CRUD ----------
-  const addMember = (draft: MemberDraft): string | void => {
+  /** Validates a candidate member list; returns the first problem as a user-facing message. */
+  const validateNext = (draft: MemberDraft, next: Member[]): string | void => {
     const imgError = validateImageUrl(draft.imageUrl);
     if (imgError) return imgError;
-    if (!draft.parentId && data.length > 0) {
-      return 'A chart can only have one top-level member. Choose who this person reports to.';
-    }
-    if (draft.parentId && !data.some(m => m.id === draft.parentId)) {
-      return 'The selected manager no longer exists.';
-    }
-    updateActiveChartData(prev => [...prev, draftToMember(draft, generateId())]);
-  };
-
-  const handleEditSubmit = (draft: MemberDraft): string | void => {
-    if (!editingMember) return;
-    const imgError = validateImageUrl(draft.imageUrl);
-    if (imgError) return imgError;
-    const updated = draftToMember(draft, editingMember.id);
-    const next = data.map(m => (m.id === editingMember.id ? updated : m));
     const issues = validateHierarchy(next);
     if (issues.length) return issues[0].message;
+  };
+
+  const addMember = (draft: MemberDraft): string | void => {
+    const next = [...data, draftToMember(draft, generateId())];
+    const error = validateNext(draft, next);
+    if (error) return error;
     updateActiveChartData(() => next);
-    setEditingId(null);
+    // Remember the manager so the next "Add Member" defaults to the same team.
+    setSelectedParentId(draft.parentId);
+    setMemberDialog(null);
+  };
+
+  const editMember = (member: Member, draft: MemberDraft): string | void => {
+    const next = data.map(m => (m.id === member.id ? draftToMember(draft, member.id) : m));
+    const error = validateNext(draft, next);
+    if (error) return error;
+    updateActiveChartData(() => next);
+    setMemberDialog(null);
   };
 
   const handleNodeClick = useCallback((id: string) => setSelectedParentId(id), []);
-  const handleEditRequest = useCallback((id: string) => setEditingId(id), []);
+  const handleEditRequest = useCallback((id: string) => setMemberDialog({ mode: 'edit', id }), []);
 
   // Latest data for the delete handler without changing its identity on every edit.
   const dataRef = useRef(data);
@@ -196,10 +170,7 @@ function App() {
             : `Remove ${member.name} from this chart?`,
         confirmLabel: 'Delete',
         danger: true,
-        onConfirm: () => {
-          updateActiveChartData(prev => removeMemberCascade(prev, id).data);
-          setEditingId(current => (current && removed.has(current) ? null : current));
-        },
+        onConfirm: () => updateActiveChartData(prev => removeMemberCascade(prev, id).data),
       });
     },
     [openModal, updateActiveChartData],
@@ -311,227 +282,45 @@ function App() {
     savedTimer.current = setTimeout(() => setShowSavedFeedback(false), 2000);
   };
 
-  const changeLayout = (l: Layout) => setLayout(l);
-
-  const addParentOptions = data;
   const editParentOptions = editingMember ? getValidParentOptions(data, editingMember.id) : [];
   const editAllowRoot = !!editingMember && (roots.length === 0 || (roots.length === 1 && roots[0].id === editingMember.id));
+  const selectedParent = data.find(m => m.id === parentId);
+  const addMemberHint = selectedParent
+    ? `New members will report to ${selectedParent.name}. Click a card in the chart to change this.`
+    : 'No members yet. The first person you add becomes the top of the chart.';
 
   return (
     <div className={`app-container ${isFullscreen ? 'fullscreen-active' : ''}`}>
-      <aside className="sidebar" aria-label="Chart controls">
-        <h1 className="visually-hidden">Org Chart Builder</h1>
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem' }}>
-          <div className="chart-selector">
-            <FolderOpen size={20} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-            <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-              <label htmlFor="chart-select" style={{ fontSize: '0.65rem', textTransform: 'uppercase', opacity: 0.6, letterSpacing: '0.05em' }}>
-                Select Active Chart
-              </label>
-              <select
-                id="chart-select"
-                value={currentChartId}
-                onChange={e => switchChart(e.target.value)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-primary)', width: '100%', cursor: 'pointer', outline: 'none', fontSize: '1rem', fontWeight: 600, marginTop: '2px' }}
-              >
-                {Object.values(charts).map(c => (
-                  <option key={c.id} value={c.id} style={{ background: 'var(--card-header-bg)', color: 'var(--text-primary)' }}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
-            <div>
-              <span style={sectionLabel}>Data Management</span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <Tooltip content="New Chart" description="Create a fresh organizational chart from scratch.">
-                  <button type="button" onClick={createChart} className="icon-btn-secondary" aria-label="New chart">
-                    <Plus size={18} />
-                  </button>
-                </Tooltip>
-
-                <Tooltip content="Import CSV" description="Upload a previously exported CSV to restore a team structure.">
-                  <label className="icon-btn-secondary" style={{ cursor: 'pointer' }} aria-label="Import CSV">
-                    <Upload size={18} />
-                    <input data-testid="csv-input" type="file" accept=".csv,text/csv" onChange={importCSV} className="visually-hidden" />
-                  </label>
-                </Tooltip>
-
-                <Tooltip content="Export CSV" description="Download current chart as a CSV for backup or sharing.">
-                  <button type="button" onClick={exportToCSV} className="icon-btn-secondary" aria-label="Export CSV" disabled={data.length === 0}>
-                    <Download size={18} />
-                  </button>
-                </Tooltip>
-
-                <Tooltip content="Delete Chart" description="Permanently remove the currently active chart.">
-                  <button type="button" onClick={deleteActiveChart} className="icon-btn-secondary" style={{ color: '#ef4444' }} aria-label="Delete chart">
-                    <Trash2 size={18} />
-                  </button>
-                </Tooltip>
-              </div>
-            </div>
-
-            <div>
-              <span style={sectionLabel}>Navigation</span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <Tooltip content="Expand All" description="Reveal all members and fit the entire chart to screen.">
-                  <button type="button" onClick={() => chartRef.current?.expandAll()} className="icon-btn-secondary" aria-label="Expand all">
-                    <ChevronDown size={18} />
-                  </button>
-                </Tooltip>
-
-                <Tooltip content="Collapse All" description="Hide all branches and focus on the top level.">
-                  <button type="button" onClick={() => chartRef.current?.collapseAll()} className="icon-btn-secondary" aria-label="Collapse all">
-                    <ChevronUp size={18} />
-                  </button>
-                </Tooltip>
-
-                <Tooltip content="Fit to Screen" description="Auto-scale and center the chart to fit your window.">
-                  <button type="button" onClick={() => chartRef.current?.fit()} className="icon-btn-secondary" aria-label="Fit to screen">
-                    <Maximize size={18} />
-                  </button>
-                </Tooltip>
-
-                <Tooltip content="Full Screen" description="View the chart in immersive full screen mode.">
-                  <button type="button" onClick={toggleFullscreen} className="icon-btn-secondary" aria-label="Full screen">
-                    <Maximize2 size={18} />
-                  </button>
-                </Tooltip>
-
-                <Tooltip content="Save Changes" description="Changes are saved automatically. Click to save now.">
-                  <button type="button" onClick={manualSave} className={`icon-btn-secondary${showSavedFeedback ? ' is-success' : ''}`} aria-label="Save changes">
-                    {showSavedFeedback ? <Check size={18} /> : <Save size={18} />}
-                  </button>
-                </Tooltip>
-              </div>
-            </div>
-
-            <div>
-              <span style={sectionLabel}>Theme</span>
-              <div className="segmented" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }} role="group" aria-label="Theme">
-                {(['dark', 'light'] as const).map(t => (
-                  <button key={t} type="button" aria-pressed={theme === t} className={`segmented__btn${theme === t ? ' is-active' : ''}`} onClick={() => setTheme(t)}>
-                    {t === 'dark' ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
-                    {t === 'dark' ? 'Dark' : 'Light'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span style={sectionLabel}>Layout Orientation</span>
-              <div className="segmented" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }} role="group" aria-label="Layout orientation">
-                {(['top', 'left', 'right', 'bottom'] as const).map(l => (
-                  <button key={l} type="button" aria-pressed={layout === l} className={`segmented__btn${layout === l ? ' is-active' : ''}`} onClick={() => changeLayout(l)}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </nav>
-
-        <div style={{ position: 'relative', marginBottom: '1.5rem' }}>
-          <label htmlFor="member-search" style={sectionLabel}>
-            Search Members
-          </label>
-          <div style={{ position: 'relative' }}>
-            <input
-              id="member-search"
-              type="search"
-              role="combobox"
-              aria-expanded={searchOpen && !!searchQuery.trim()}
-              aria-controls="member-search-results"
-              aria-autocomplete="list"
-              autoComplete="off"
-              placeholder="Search by name or role..."
-              className="form-input"
-              value={searchQuery}
-              onChange={e => {
-                setSearchQuery(e.target.value);
-                setSearchOpen(true);
-              }}
-              onFocus={() => searchQuery && setSearchOpen(true)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' && searchResults[0]) {
-                  e.preventDefault();
-                  handleSelectSearchResult(searchResults[0]);
-                } else if (e.key === 'Escape') {
-                  clearSearch();
-                }
-              }}
-              style={{ width: '100%', paddingLeft: '2.5rem', paddingRight: searchQuery ? '2.5rem' : '1rem', boxSizing: 'border-box' }}
-            />
-            <div style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', opacity: 0.5, display: 'flex', alignItems: 'center' }} aria-hidden="true">
-              <Search size={18} />
-            </div>
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={clearSearch}
-                style={{ position: 'absolute', right: '0.875rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-
-          {searchOpen && searchQuery.trim() && (
-            <div id="member-search-results" role="listbox" className="search-results">
-              {searchResults.length > 0 ? (
-                searchResults.map(member => (
-                  <button key={member.id} type="button" role="option" aria-selected="false" className="search-result" onClick={() => handleSelectSearchResult(member)}>
-                    <img src={avatarFor(member)} alt="" className="search-result__avatar" referrerPolicy="no-referrer" />
-                    <span style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', textAlign: 'left' }}>
-                      <span className="search-result__name">{member.name}</span>
-                      <span className="search-result__role">{member.role}</span>
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <div style={{ padding: '1rem', color: 'var(--text-secondary)', fontSize: '0.875rem', textAlign: 'center' }}>No results found</div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {editingMember ? (
-          <MemberForm
-            key={`edit-${editingMember.id}`}
-            mode="edit"
-            initial={{
-              name: editingMember.name,
-              role: editingMember.role,
-              imageUrl: editingMember.imageUrl ?? '',
-              details: editingMember.details ?? '',
-              parentId: editingMember.parentId,
-            }}
-            parentOptions={editParentOptions}
-            allowRoot={editAllowRoot}
-            onSubmit={handleEditSubmit}
-            onCancel={() => setEditingId(null)}
+      <TopBar
+        charts={Object.values(charts)}
+        currentChartId={currentChartId}
+        onSwitchChart={switchChart}
+        onNewChart={createChart}
+        onDeleteChart={deleteActiveChart}
+        search={
+          <SearchBox
+            key={currentChartId}
+            members={data}
+            onSelect={member => chartRef.current?.highlightNode(member.id)}
+            onClear={() => chartRef.current?.highlightNode(null)}
           />
-        ) : (
-          <MemberForm
-            key={`add-${currentChartId}`}
-            mode="add"
-            initial={EMPTY_DRAFT}
-            parentOptions={addParentOptions}
-            allowRoot={data.length === 0}
-            parentId={parentId}
-            onParentChange={setSelectedParentId}
-            onSubmit={addMember}
-          />
-        )}
-
-        <div className="sidebar-tip">
-          <p>Tip: Click on a node in the chart to automatically select it as the parent for a new member.</p>
-        </div>
-      </aside>
+        }
+        onAddMember={() => setMemberDialog({ mode: 'add' })}
+        addMemberHint={addMemberHint}
+        onExpandAll={() => chartRef.current?.expandAll()}
+        onCollapseAll={() => chartRef.current?.collapseAll()}
+        onFit={() => chartRef.current?.fit()}
+        onToggleFullscreen={toggleFullscreen}
+        layout={layout}
+        onLayoutChange={setLayout}
+        theme={theme}
+        onThemeChange={setTheme}
+        onImport={importCSV}
+        onExport={exportToCSV}
+        exportDisabled={data.length === 0}
+        onSave={manualSave}
+        saved={showSavedFeedback}
+      />
 
       <main className="main-content">
         <div className="org-chart-wrapper">
@@ -553,6 +342,34 @@ function App() {
         </div>
       </main>
 
+      {memberDialog?.mode === 'add' && (
+        <MemberForm
+          key={`add-${currentChartId}`}
+          mode="add"
+          initial={{ name: '', role: '', imageUrl: '', details: '', parentId }}
+          parentOptions={data}
+          allowRoot={data.length === 0}
+          onSubmit={addMember}
+          onCancel={closeMemberDialog}
+        />
+      )}
+      {editingMember && (
+        <MemberForm
+          key={`edit-${editingMember.id}`}
+          mode="edit"
+          initial={{
+            name: editingMember.name,
+            role: editingMember.role,
+            imageUrl: editingMember.imageUrl ?? '',
+            details: editingMember.details ?? '',
+            parentId: editingMember.parentId,
+          }}
+          parentOptions={editParentOptions}
+          allowRoot={editAllowRoot}
+          onSubmit={draft => editMember(editingMember, draft)}
+          onCancel={closeMemberDialog}
+        />
+      )}
       {modal && <Modal key={modal.key} config={modal} onClose={closeModal} />}
     </div>
   );

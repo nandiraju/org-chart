@@ -208,7 +208,7 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
       {data.length === 0 && (
         <div className="chart-overlay" role="status">
           <h2>This chart is empty</h2>
-          <p>Add a member using the form on the left to get started.</p>
+          <p>Click <strong>Add Member</strong> in the toolbar to get started.</p>
         </div>
       )}
       {data.length > 0 && issues.length > 0 && (

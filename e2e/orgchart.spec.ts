@@ -24,6 +24,14 @@ async function importSample(page: Page) {
   await expect(nodes(page)).toHaveCount(SAMPLE_COUNT);
 }
 
+/** Opens the Add Member modal and returns a locator scoped to it. */
+async function openAddForm(page: Page) {
+  await page.getByRole('button', { name: 'Add Member' }).click();
+  const form = page.getByRole('dialog', { name: 'Add New Member' });
+  await expect(form).toBeVisible();
+  return form;
+}
+
 const consoleErrors: string[] = [];
 
 test.beforeEach(async ({ page }) => {
@@ -60,14 +68,15 @@ test('imports the sample CSV and draws every member as a connected tree', async 
 });
 
 test('adds members, places children below their manager, and supports deep trees', async ({ page }) => {
-  const form = page.getByTestId('add-member-form');
   for (const [name, role] of [['Grace Hopper', 'CTO'], ['Alan Turing', 'Engineer']]) {
+    const form = await openAddForm(page);
     await form.getByLabel('Full Name').fill(name);
     await form.getByLabel('Role / Position').fill(role);
     if (name === 'Alan Turing') {
       await form.getByLabel('Reports to').selectOption({ label: 'Grace Hopper (CTO)' });
     }
     await form.getByRole('button', { name: /add to chart/i }).click();
+    await expect(form).toHaveCount(0);
     await expect(chart(page)).toContainText(name);
   }
   await expect(nodes(page)).toHaveCount(3);
@@ -88,7 +97,12 @@ test('clicking a node pre-selects it as manager', async ({ page }) => {
   await page.getByRole('button', { name: 'Fit to screen' }).click();
   await page.waitForTimeout(700); // fit() animates the zoom
   await node(page, '2').locator('.org-node__name').click();
-  await expect(page.getByTestId('add-member-form').getByLabel('Reports to')).toHaveValue('2');
+  await expect(page.getByTestId('add-parent-hint')).toContainText('Ajitprasad Dixit');
+  const form = await openAddForm(page);
+  await expect(form.getByLabel('Reports to')).toHaveValue('2');
+  await expect(form.getByLabel('Full Name')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
 });
 
 test('edit and delete buttons inside nodes work and do not toggle the node', async ({ page }) => {
@@ -98,10 +112,11 @@ test('edit and delete buttons inside nodes work and do not toggle the node', asy
   await page.waitForTimeout(600);
 
   await node(page, '2').locator('[data-action="edit"]').click();
-  const edit = page.getByTestId('edit-member-form');
+  const edit = page.getByRole('dialog', { name: 'Edit Member' });
   await expect(edit.getByLabel('Full Name')).toHaveValue('Ajitprasad Dixit');
   await edit.getByLabel('Role / Position').fill('VP Engineering');
   await edit.getByRole('button', { name: /update member/i }).click();
+  await expect(edit).toHaveCount(0);
   await expect(node(page, '2')).toContainText('VP Engineering');
   const countBefore = await nodes(page).count();
 
@@ -125,20 +140,20 @@ test('layout orientation changes node arrangement', async ({ page }) => {
   const top = await verticalSpread();
   expect(top.dy).toBeGreaterThan(0);
 
-  await page.getByRole('button', { name: 'left', exact: true }).click();
+  await page.getByRole('button', { name: 'Left', exact: true }).click();
   const left = await verticalSpread();
   expect(left.dx).toBeGreaterThan(0);
 
-  await page.getByRole('button', { name: 'bottom', exact: true }).click();
+  await page.getByRole('button', { name: 'Bottom', exact: true }).click();
   const bottom = await verticalSpread();
   expect(bottom.dy).toBeLessThan(0);
 
-  await page.getByRole('button', { name: 'right', exact: true }).click();
+  await page.getByRole('button', { name: 'Right', exact: true }).click();
   const right = await verticalSpread();
   expect(right.dx).toBeLessThan(0);
 
   await page.reload();
-  await expect(page.getByRole('button', { name: 'right', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Right', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('collapse all / expand all', async ({ page }) => {
@@ -173,21 +188,23 @@ test('search reveals and highlights a node hidden inside a collapsed branch', as
   await expect(node(page, '3')).toHaveClass(/org-node--highlighted/);
   await expect(page.getByRole('listbox')).toHaveCount(0);
 
-  // Highlighted node is brought into the viewport.
+  // Highlighted node is brought into the visible chart area (below the toolbar).
   await page.waitForTimeout(700);
   const box = await nodeBox(page, '3');
-  const viewport = page.viewportSize()!;
-  expect(box.x + box.width / 2).toBeGreaterThan(350);
-  expect(box.x + box.width / 2).toBeLessThan(viewport.width);
-  expect(box.y + box.height / 2).toBeGreaterThan(0);
-  expect(box.y + box.height / 2).toBeLessThan(viewport.height);
+  const area = (await chart(page).boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  expect(cx).toBeGreaterThan(area.x);
+  expect(cx).toBeLessThan(area.x + area.width);
+  expect(cy).toBeGreaterThan(area.y);
+  expect(cy).toBeLessThan(area.y + area.height);
 
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(chart(page).locator('.org-node--highlighted')).toHaveCount(0);
 });
 
 test('stored XSS payloads are rendered as text', async ({ page }) => {
-  const form = page.getByTestId('add-member-form');
+  const form = await openAddForm(page);
   await form.getByLabel('Full Name').fill('<img src=x onerror="window.__xss=1">');
   await form.getByLabel('Role / Position').fill('"><script>window.__xss=2</script>');
   await form.getByLabel(/responsibilities/i).fill('<b>bold</b><img src=x onerror="window.__xss=3"><a href="javascript:window.__xss=4">x</a>');
@@ -201,7 +218,7 @@ test('stored XSS payloads are rendered as text', async ({ page }) => {
 
 test('broken avatar URLs fall back to initials', async ({ page }) => {
   await page.route('https://broken.example.com/**', route => route.abort());
-  const form = page.getByTestId('add-member-form');
+  const form = await openAddForm(page);
   await form.getByLabel('Full Name').fill('Broken Image');
   await form.getByLabel('Role / Position').fill('QA');
   await form.getByLabel(/image url/i).fill('https://broken.example.com/me.png');
@@ -244,11 +261,58 @@ test('resizing the window keeps the chart sized to its container', async ({ page
 
 test('keyboard: modal escape, tooltip on focus', async ({ page }) => {
   await page.getByRole('button', { name: 'New chart' }).focus();
-  await expect(page.getByRole('tooltip')).toContainText('New Chart');
+  await expect(page.getByRole('tooltip')).toContainText('New chart');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('top navigation bar holds every control on one row, with no sidebar', async ({ page }) => {
+  const bar = page.getByRole('banner');
+  await expect(page.locator('aside')).toHaveCount(0);
+  const barBox = (await bar.boundingBox())!;
+  expect(barBox.x).toBe(0);
+  expect(barBox.y).toBe(0);
+  expect(barBox.height).toBeLessThan(80); // a single, compact row at 1440px
+  // Nothing overflows horizontally.
+  expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  const controls = [
+    'New chart', 'Delete chart', 'Expand all', 'Collapse all', 'Fit to screen', 'Full screen',
+    'Top', 'Left', 'Right', 'Bottom', 'Export CSV', 'Save changes', 'Dark', 'Light', 'Add Member',
+  ];
+  for (const name of controls) {
+    const box = (await bar.getByRole('button', { name, exact: true }).boundingBox())!;
+    expect(box.y + box.height, name).toBeLessThanOrEqual(barBox.y + barBox.height);
+  }
+  await expect(bar.getByLabel('Import CSV')).toBeAttached();
+  await expect(bar.getByRole('combobox', { name: /search members/i })).toBeVisible();
+
+  // The chart fills everything below the bar.
+  const area = (await chart(page).boundingBox())!;
+  expect(Math.abs(area.y - (barBox.y + barBox.height))).toBeLessThan(2);
+  expect(area.width).toBeGreaterThan(1430);
+});
+
+test('toolbar tooltips appear on hover and stay inside the window', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add Member' }).hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toContainText('New members will report to John Doe');
+  await page.waitForTimeout(250); // let the entrance animation settle
+  const box = (await tip.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+  await page.getByRole('button', { name: 'Fit to screen' }).hover();
+  await expect(page.getByRole('tooltip')).toContainText('Fit to screen');
+});
+
+test('full screen hides the toolbar and the exit button restores it', async ({ page }) => {
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  await expect(page.getByRole('banner')).toBeHidden();
+  await page.getByRole('button', { name: 'Exit full screen' }).click();
+  await expect(page.getByRole('banner')).toBeVisible();
 });
 
 /** WCAG contrast ratio between two CSS rgb()/rgba() colours (alpha ignored; backgrounds here are opaque). */

@@ -23,7 +23,12 @@ const team: Member[] = [
   { id: '4', parentId: '1', name: 'Katherine Johnson', role: 'CFO' },
 ];
 
-const addForm = () => within(screen.getByTestId('add-member-form'));
+const addMemberButton = () => screen.getByRole('button', { name: 'Add Member' });
+/** Opens the Add Member dialog and returns queries scoped to it. */
+const openAddForm = () => {
+  fireEvent.click(addMemberButton());
+  return within(screen.getByTestId('add-member-form'));
+};
 const chart = () => screen.getByTestId('org-chart-container');
 
 describe('App', () => {
@@ -38,27 +43,54 @@ describe('App', () => {
     const user = userEvent.setup();
     seed(team);
     render(<App />);
-    const form = addForm();
+    expect(screen.queryByTestId('add-member-form')).toBeNull();
+    const form = openAddForm();
     await user.type(form.getByLabelText('Full Name'), 'Margaret Hamilton');
     await user.type(form.getByLabelText('Role / Position'), 'Lead Engineer');
     await user.selectOptions(form.getByLabelText('Reports to'), '2');
+    await user.type(form.getByLabelText(/image url/i), '  https://example.com/m.png  ');
+    await user.type(form.getByLabelText(/responsibilities/i), 'Apollo guidance');
     await user.click(form.getByRole('button', { name: /add to chart/i }));
 
     const added = storedData().find(m => m.name === 'Margaret Hamilton');
-    expect(added).toMatchObject({ parentId: '2', role: 'Lead Engineer' });
+    expect(added).toMatchObject({ parentId: '2', role: 'Lead Engineer', imageUrl: 'https://example.com/m.png', details: 'Apollo guidance' });
     expect(added!.id).toBeTruthy();
     await waitFor(() => expect(chart().textContent).toContain('Margaret Hamilton'));
-    expect(form.getByLabelText('Full Name')).toHaveValue('');
+    // The dialog closes on success, and the next add defaults to the same manager.
+    expect(screen.queryByTestId('add-member-form')).toBeNull();
+    const next = openAddForm();
+    expect(next.getByLabelText('Reports to')).toHaveValue('2');
+    expect(next.getByLabelText('Full Name')).toHaveValue('');
+  });
+
+  it('opens the add form as a modal dialog that can be cancelled with Escape or Cancel', async () => {
+    const user = userEvent.setup();
+    seed(team);
+    render(<App />);
+    await user.click(addMemberButton());
+    const form = within(screen.getByTestId('add-member-form'));
+    expect(screen.getByRole('dialog', { name: 'Add New Member' })).toHaveAttribute('aria-modal', 'true');
+    expect(form.getByLabelText('Full Name')).toHaveFocus();
+
+    await user.type(form.getByLabelText('Full Name'), 'Draft');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(addMemberButton()).toHaveFocus();
+
+    await user.click(openAddForm().getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(storedData()).toHaveLength(4);
   });
 
   it('does not offer a second root and validates required fields', async () => {
     const user = userEvent.setup();
     seed(team);
     render(<App />);
-    const form = addForm();
+    const form = openAddForm();
     expect(within(form.getByLabelText('Reports to')).queryByText('No Parent (Root)')).toBeNull();
     await user.click(form.getByRole('button', { name: /add to chart/i }));
     expect(form.getByRole('alert')).toHaveTextContent(/required/i);
+    expect(screen.getByTestId('add-member-form')).toBeInTheDocument();
     expect(storedData()).toHaveLength(4);
   });
 
@@ -66,7 +98,7 @@ describe('App', () => {
     const user = userEvent.setup();
     seed(team);
     render(<App />);
-    const form = addForm();
+    const form = openAddForm();
     await user.type(form.getByLabelText('Full Name'), 'X');
     await user.type(form.getByLabelText('Role / Position'), 'Y');
     await user.type(form.getByLabelText(/image url/i), 'javascript:alert(1)');
@@ -80,7 +112,8 @@ describe('App', () => {
     render(<App />);
     await waitFor(() => expect(chart().querySelector('[data-node-id="3"]')).not.toBeNull());
     fireEvent.click(chart().querySelector('[data-node-id="3"] .org-node__name')!);
-    expect(addForm().getByLabelText('Reports to')).toHaveValue('3');
+    expect(screen.getByTestId('add-parent-hint')).toHaveTextContent('Alan Turing');
+    expect(openAddForm().getByLabelText('Reports to')).toHaveValue('3');
   });
 
   it('edits a member from the node edit button, preventing cycles', async () => {
@@ -90,6 +123,7 @@ describe('App', () => {
     await waitFor(() => expect(chart().querySelector('[data-action="edit"][data-id="2"]')).not.toBeNull());
     fireEvent.click(chart().querySelector('[data-action="edit"][data-id="2"]')!);
 
+    expect(screen.getByRole('dialog', { name: 'Edit Member' })).toBeInTheDocument();
     const form = within(screen.getByTestId('edit-member-form'));
     const parentOptions = within(form.getByLabelText('Reports to')).getAllByRole('option').map(o => (o as HTMLOptionElement).value);
     // Grace (2) must not be able to report to herself or to her report Alan (3); and cannot become a second root.
@@ -133,16 +167,60 @@ describe('App', () => {
     expect(storedData()).toHaveLength(4);
   });
 
-  it('closes the edit form when the edited member is deleted', async () => {
+  it('cancelling the edit dialog closes it and keeps data unchanged', async () => {
     const user = userEvent.setup();
     seed(team);
     render(<App />);
     await waitFor(() => expect(chart().querySelector('[data-action="edit"][data-id="3"]')).not.toBeNull());
     fireEvent.click(chart().querySelector('[data-action="edit"][data-id="3"]')!);
-    expect(screen.getByTestId('edit-member-form')).toBeInTheDocument();
-    fireEvent.click(chart().querySelector('[data-action="delete"][data-id="2"]')!);
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
-    expect(screen.queryByTestId('edit-member-form')).toBeNull();
+    const form = within(screen.getByRole('dialog', { name: 'Edit Member' }));
+    await user.clear(form.getByLabelText('Full Name'));
+    await user.type(form.getByLabelText('Full Name'), 'Changed');
+    await user.click(form.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(storedData()).toEqual(team);
+  });
+
+  it('keeps the edit dialog open and shows the error when validation fails', async () => {
+    const user = userEvent.setup();
+    seed(team);
+    render(<App />);
+    await waitFor(() => expect(chart().querySelector('[data-action="edit"][data-id="3"]')).not.toBeNull());
+    fireEvent.click(chart().querySelector('[data-action="edit"][data-id="3"]')!);
+    const form = within(screen.getByRole('dialog', { name: 'Edit Member' }));
+    await user.type(form.getByLabelText(/image url/i), 'ftp://nope');
+    await user.click(form.getByRole('button', { name: /update member/i }));
+    expect(form.getByRole('alert')).toHaveTextContent(/http/i);
+    expect(screen.getByRole('dialog', { name: 'Edit Member' })).toBeInTheDocument();
+    expect(storedData()).toEqual(team);
+  });
+
+  it('the Add Member button describes who new members will report to', async () => {
+    seed(team);
+    render(<App />);
+    // Defaults to the root until a node is clicked.
+    expect(addMemberButton()).toHaveAccessibleDescription(/New members will report to Ada Lovelace/);
+  });
+
+  it('renders a top navigation bar and no sidebar', () => {
+    render(<App />);
+    expect(screen.getByRole('banner')).toContainElement(addMemberButton());
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('collapse all and expand all control the chart from the toolbar', async () => {
+    const user = userEvent.setup();
+    seed(team);
+    render(<App />);
+    const count = () => chart().querySelectorAll('.org-node').length;
+    await waitFor(() => expect(count()).toBe(4));
+    await user.click(screen.getByRole('button', { name: 'Collapse all' }));
+    await waitFor(() => expect(count()).toBe(1));
+    await user.click(screen.getByRole('button', { name: 'Expand all' }));
+    await waitFor(() => expect(count()).toBe(4));
+    // Fit just re-frames the chart; it must not change what is shown.
+    await user.click(screen.getByRole('button', { name: 'Fit to screen' }));
+    expect(count()).toBe(4);
   });
 
   it('shows an empty state after deleting the root, and lets you add a new root', async () => {
@@ -153,8 +231,10 @@ describe('App', () => {
     fireEvent.click(chart().querySelector('[data-action="delete"][data-id="1"]')!);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     expect(screen.getByText(/this chart is empty/i)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/click add member/i);
+    expect(screen.getByTestId('add-parent-hint')).toHaveTextContent(/no members yet/i);
 
-    const form = addForm();
+    const form = openAddForm();
     expect(form.getByLabelText('Reports to')).toHaveValue('');
     await user.type(form.getByLabelText('Full Name'), 'New Boss');
     await user.type(form.getByLabelText('Role / Position'), 'CEO');
@@ -224,6 +304,17 @@ describe('App', () => {
     expect(within(alert).queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
 
+  it('clears the search when switching charts', async () => {
+    const user = userEvent.setup();
+    seed(team, 'Team A');
+    render(<App />);
+    const search = screen.getByRole('combobox', { name: /search members/i });
+    await user.type(search, 'grace');
+    await user.click(screen.getByRole('button', { name: 'New chart' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }));
+    expect(screen.getByRole('combobox', { name: /search members/i })).toHaveValue('');
+  });
+
   it('does not allow empty chart names', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -287,8 +378,8 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Light' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
     expect(localStorage.getItem('theme')).toBe('light');
-    await user.click(screen.getByRole('button', { name: 'left' }));
-    expect(screen.getByRole('button', { name: 'left' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Left' }));
+    expect(screen.getByRole('button', { name: 'Left' })).toHaveAttribute('aria-pressed', 'true');
     expect(localStorage.getItem('org_viz_layout')).toBe('left');
   });
 

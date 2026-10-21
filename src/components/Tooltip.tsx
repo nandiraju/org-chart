@@ -1,4 +1,4 @@
-import React, { useCallback, useId, useRef, useState } from 'react';
+import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 interface TooltipProps {
@@ -9,14 +9,19 @@ interface TooltipProps {
 }
 
 const GAP = 8;
+/** Minimum distance kept between a tooltip and the viewport edge. */
+const EDGE = 8;
 
 /**
  * Tooltip rendered in a portal with fixed positioning so it is never clipped by
- * the scrollable sidebar. Shows on hover and on keyboard focus.
+ * overflow containers. Shows on hover and on keyboard focus, and is nudged
+ * horizontally to stay inside the viewport.
  */
 export const Tooltip: React.FC<TooltipProps> = ({ children, content, description, position = 'right' }) => {
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const [shift, setShift] = useState(0);
   const anchorRef = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
   const tooltipId = useId();
 
   const show = useCallback(() => {
@@ -28,10 +33,21 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, description
       left: { top: r.top + r.height / 2, left: r.left - GAP },
       right: { top: r.top + r.height / 2, left: r.right + GAP },
     };
+    setShift(0);
     setCoords(map[position]);
   }, [position]);
   const hide = useCallback(() => setCoords(null), []);
   const isVisible = coords !== null;
+
+  // After the tooltip is laid out, shift it back inside the viewport if it overflows.
+  useLayoutEffect(() => {
+    if (!coords || !tipRef.current) return;
+    const rect = tipRef.current.getBoundingClientRect();
+    const overflowRight = rect.right - (window.innerWidth - EDGE);
+    const overflowLeft = EDGE - rect.left;
+    const next = overflowRight > 0 ? -overflowRight : overflowLeft > 0 ? overflowLeft : 0;
+    if (next !== 0) setShift(s => s + next);
+  }, [coords]);
 
   const transforms = {
     top: 'translate(-50%, -100%)',
@@ -43,8 +59,8 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, description
   const arrow: Record<typeof position, React.CSSProperties> = {
     right: { left: '-6px', top: '50%', transform: 'translateY(-50%)', borderWidth: '6px 6px 6px 0', borderColor: 'transparent var(--card-header-border) transparent transparent' },
     left: { right: '-6px', top: '50%', transform: 'translateY(-50%)', borderWidth: '6px 0 6px 6px', borderColor: 'transparent transparent transparent var(--card-header-border)' },
-    top: { bottom: '-6px', left: '50%', transform: 'translateX(-50%)', borderWidth: '6px 6px 0 6px', borderColor: 'var(--card-header-border) transparent transparent transparent' },
-    bottom: { top: '-6px', left: '50%', transform: 'translateX(-50%)', borderWidth: '0 6px 6px 6px', borderColor: 'transparent transparent var(--card-header-border) transparent' },
+    top: { bottom: '-6px', left: `calc(50% - ${shift}px)`, transform: 'translateX(-50%)', borderWidth: '6px 6px 0 6px', borderColor: 'var(--card-header-border) transparent transparent transparent' },
+    bottom: { top: '-6px', left: `calc(50% - ${shift}px)`, transform: 'translateX(-50%)', borderWidth: '0 6px 6px 6px', borderColor: 'transparent transparent var(--card-header-border) transparent' },
   };
 
   return (
@@ -62,9 +78,10 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, description
       {coords &&
         createPortal(
           <div
+            ref={tipRef}
             id={tooltipId}
             role="tooltip"
-            style={{ position: 'fixed', top: coords.top, left: coords.left, transform: transforms[position], zIndex: 2000, pointerEvents: 'none' }}
+            style={{ position: 'fixed', top: coords.top, left: coords.left + shift, transform: transforms[position], zIndex: 2000, pointerEvents: 'none' }}
           >
             <div
               className="tooltip-content"

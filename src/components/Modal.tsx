@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Dialog } from './Dialog';
 
 export interface ModalConfig {
   type: 'prompt' | 'confirm' | 'alert';
@@ -22,29 +23,12 @@ export function Modal({ config, onClose }: ModalProps) {
   const [value, setValue] = useState(config.defaultValue ?? '');
   const titleId = useId();
   const descId = useId();
-  const confirmRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Dialog focuses the [data-autofocus] element; additionally pre-select prompt text.
   useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    if (config.type === 'prompt') {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    } else {
-      confirmRef.current?.focus();
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      previouslyFocused?.focus?.();
-    };
-  }, [config.type, onClose]);
+    if (config.type === 'prompt') inputRef.current?.select();
+  }, [config.type]);
 
   const promptInvalid = config.type === 'prompt' && !value.trim();
 
@@ -58,19 +42,7 @@ export function Modal({ config, onClose }: ModalProps) {
   const confirmLabel = config.confirmLabel ?? (config.type === 'prompt' ? 'Confirm' : 'OK');
 
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={e => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="modal-panel animate-fade-in"
-        role={config.type === 'alert' ? 'alertdialog' : 'dialog'}
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={descId}
-      >
+    <Dialog labelledBy={titleId} describedBy={descId} role={config.type === 'alert' ? 'alertdialog' : 'dialog'} onClose={onClose}>
         <h2 id={titleId} style={{ fontSize: '1.5rem', marginBottom: '0.75rem' }}>{config.title}</h2>
         <p id={descId} style={{ color: 'var(--text-secondary)', marginBottom: config.details?.length ? '0.75rem' : '1.5rem', lineHeight: 1.5 }}>
           {config.description}
@@ -86,6 +58,7 @@ export function Modal({ config, onClose }: ModalProps) {
         {config.type === 'prompt' && (
           <input
             ref={inputRef}
+            data-autofocus
             aria-label={config.title}
             type="text"
             className="form-input"
@@ -109,7 +82,7 @@ export function Modal({ config, onClose }: ModalProps) {
             </button>
           )}
           <button
-            ref={confirmRef}
+            data-autofocus={config.type === 'prompt' ? undefined : true}
             type="button"
             className={`btn-primary${config.danger ? ' btn-danger' : ''}`}
             style={{ height: '44px', padding: '0 1.5rem' }}
@@ -119,7 +92,6 @@ export function Modal({ config, onClose }: ModalProps) {
             {confirmLabel}
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

@@ -36,6 +36,7 @@ npm run build      # tsc -b && vite build
 npm run typecheck  # tsc -b
 npm run lint       # eslint .
 npm test           # vitest run (unit + integration)
+npm run test:coverage  # vitest with v8 coverage (text + html in ./coverage, git-ignored)
 npm run test:e2e   # playwright (builds, then serves preview on :4174)
 npm run test:all   # typecheck + lint + vitest + e2e. Run this before calling work done.
 ```
@@ -43,7 +44,7 @@ npm run test:all   # typecheck + lint + vitest + e2e. Run this before calling wo
 ## Layout
 ```
 src/
-  App.tsx                  # App shell: sidebar (charts, members, search, layout, theme, CSV), modals, state
+  App.tsx                  # App shell: grid of <TopBar> + chart area (no sidebar), dialogs, all state
   App.test.tsx             # Integration tests (real d3 render in jsdom)
   main.tsx
   types.ts                 # Member, SavedChart, Layout ('top'|'left'|'bottom'|'right'), Theme ('dark'|'light')
@@ -51,9 +52,12 @@ src/
   d3-org-chart.d.ts        # Hand-written typings for the chart library's fluent API
   components/
     OrgChartWrapper.tsx    # The only place that touches d3-org-chart
-    MemberForm.tsx         # Add/edit form (parent select excludes self and descendants)
-    Modal.tsx              # Confirm/alert modal (Escape and backdrop cancel)
-    Tooltip.tsx            # Portal tooltip (hover + keyboard focus)
+    Dialog.tsx             # Shared accessible modal shell: focus trap, Escape/backdrop close, focus restore, [data-autofocus]
+    MemberForm.tsx         # Add/edit member form rendered as a Dialog (parent select excludes self and descendants)
+    Modal.tsx              # Prompt/confirm/alert modal built on Dialog
+    TopBar.tsx             # <header class="topbar">: brand, chart picker, icon-button groups, search slot, layout/theme segments, Add Member
+    SearchBox.tsx          # Search combobox (owns query/open state; App keys it by chart id so it resets on chart switch)
+    Tooltip.tsx            # Portal tooltip (hover + keyboard focus), clamped 8px inside the viewport
   lib/                     # Pure, unit-tested logic
     tree.ts                # IDs, descendants/ancestors, cascade delete, validateHierarchy (cycles, roots, orphans, dupes), normalizeMember
     csv.ts                 # RFC-4180 parse, export; headers: id,parentId,name,role,imageUrl,details
@@ -97,6 +101,26 @@ actual.csv                 # Sample real-world data used by the e2e tests
   Any color change must keep these tests passing.
 - Nodes use solid backgrounds. Don't add `backdrop-filter` or transparency, because it hurts readability over the links.
 
+## Top navigation bar
+- There is **no sidebar**. Every control lives in `TopBar` (left → right):
+  1. Brand: Network icon and an h1 "Org Chart".
+  2. Chart picker `#chart-select` ("Select Active Chart").
+  3. Chart group: New chart, Delete chart.
+  4. Search, in the centre column.
+  5. View group: Expand all, Collapse all, Fit to screen, Full screen.
+  6. Layout segment (`aria-pressed`): Top / Left / Right / Bottom, each a rotated Network glyph.
+  7. Data group: Import CSV (a label wrapping `data-testid=csv-input`), Export CSV (disabled when empty), Save changes.
+  8. Theme segment: Dark / Light.
+  9. Primary `#add-member-btn`.
+- Icon buttons carry an `aria-label` that matches their tooltip title. Tooltips use `position="bottom"`.
+- The default-manager hint is the Add Member button's accessible description: `aria-describedby` → `#add-member-hint` (`data-testid=add-parent-hint`).
+- Responsive breakpoints:
+  - 1360px: the brand name and the Add label hide.
+  - 1180px: search moves to a second row.
+  - 760px: compact layout.
+- In full screen the top bar is hidden. The floating "Exit full screen" button restores it.
+- e2e checks that the bar stays on one row at 1440px without overflow, and that tooltips stay inside the window.
+
 ## d3-org-chart gotchas
 - The library **mutates the data objects** you give it. Always pass copies (the wrapper already does).
 - `chart.center()` doesn't exist. Use `setCentered(id).render()` or the fit/zoom APIs.
@@ -105,6 +129,11 @@ actual.csv                 # Sample real-world data used by the e2e tests
 - Collapse/expand state must survive edits. The wrapper preserves `_expanded` across re-renders, and the e2e tests cover this.
 
 ## Testing gotchas
+- Every behaviour change needs a test in the same change. When behaviour is removed, delete the tests that covered it (don't leave tests for unreachable paths).
+  - Components have colocated unit tests: `Dialog`, `Modal`, `MemberForm`, `TopBar`, `SearchBox` and `Tooltip` each have a `*.test.tsx`.
+  - App flows are covered in `App.test.tsx`; real-browser checks are in `e2e/`.
+  - Keep `Dialog`, `Modal`, `MemberForm`, `TopBar`, `SearchBox` and `Tooltip` at 100% line coverage.
+- Tooltip clamping tests mock `getBoundingClientRect` and stub `innerWidth`.
 - In jsdom tests, click chart nodes with `fireEvent.click`, not `user.click`. `d3-drag` needs `event.view`.
 - Every e2e test fails if the browser console logs an error.
 - After reinstalling `node_modules`, restart the dev server.
@@ -114,6 +143,11 @@ actual.csv                 # Sample real-world data used by the e2e tests
 - Keep logic pure and in `src/lib/*`, with a colocated `*.test.ts`. Components stay thin.
 - Use functional `setState` updates for anything derived from previous state.
 - Use the `Modal` component instead of `alert`/`confirm`. Generate IDs with `crypto.randomUUID`.
+- All forms are modal dialogs built on `Dialog`. Nothing is edited inline.
+  - App state `memberDialog` is `{ mode: 'add' } | { mode: 'edit', id } | null`.
+  - Clicking a chart node only sets the default manager (exposed as the Add Member button's description). It does not open a dialog.
+  - Dialogs close on a successful submit. They stay open and show the error when validation fails.
+  - Tests find the dialogs by role and name ("Add New Member", "Edit Member") or by test ID (`add-member-form`, `edit-member-form`).
 - Give every interactive element a stable accessible name or ID, because the tests query by role and name.
 - Keep the existing visual language (Poppins, node layout, blue accent) unless asked to change it.
 - The placeholder bullets in nodes (`placeholderBullets`) are intentional for now. Removing them is a product decision.

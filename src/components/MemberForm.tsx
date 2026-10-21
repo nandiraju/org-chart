@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Edit2, Plus, UserPlus, X } from 'lucide-react';
 import type { Member } from '../types';
+import { Dialog } from './Dialog';
 
 export interface MemberDraft {
   name: string;
@@ -17,21 +18,20 @@ interface MemberFormProps {
   parentOptions: Member[];
   /** Whether "No Parent (Root)" is a legal choice. */
   allowRoot: boolean;
-  /** Controlled parent id for add-mode (so clicking a chart node can select it). */
-  parentId?: string;
-  onParentChange?: (id: string) => void;
+  /** Return an error message to keep the dialog open, or nothing on success. */
   onSubmit: (draft: MemberDraft) => string | void;
-  onCancel?: () => void;
+  onCancel: () => void;
 }
 
 const LIMITS = { name: 100, role: 120, imageUrl: 2048, details: 5000 };
 
-export function MemberForm({ mode, initial, parentOptions, allowRoot, parentId, onParentChange, onSubmit, onCancel }: MemberFormProps) {
+/** Add/edit member form, presented as a modal dialog. */
+export function MemberForm({ mode, initial, parentOptions, allowRoot, onSubmit, onCancel }: MemberFormProps) {
   const [draft, setDraft] = useState<MemberDraft>(initial);
   const [error, setError] = useState<string | null>(null);
   const uid = useId();
   const isEdit = mode === 'edit';
-  const currentParent = parentId ?? draft.parentId;
+  const titleId = `${uid}-title`;
 
   const update = (patch: Partial<MemberDraft>) => {
     setError(null);
@@ -40,49 +40,46 @@ export function MemberForm({ mode, initial, parentOptions, allowRoot, parentId, 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const submitted = { ...draft, parentId: currentParent };
-    if (!submitted.name.trim() || !submitted.role.trim()) {
+    if (!draft.name.trim() || !draft.role.trim()) {
       setError('Name and role are required.');
       return;
     }
-    const result = onSubmit(submitted);
-    if (typeof result === 'string') {
-      setError(result);
-      return;
-    }
-    if (!isEdit) setDraft({ name: '', role: '', imageUrl: '', details: '', parentId: currentParent });
+    const result = onSubmit(draft);
+    if (typeof result === 'string') setError(result);
   };
 
   return (
-    <div
-      className="form-container animate-fade-in"
-      data-testid={isEdit ? 'edit-member-form' : 'add-member-form'}
-      style={{
-        backgroundColor: isEdit ? 'var(--card-header-bg)' : 'var(--bg-secondary)',
-        padding: '1.5rem',
-        borderRadius: '12px',
-        border: `1px solid ${isEdit ? 'var(--accent)' : 'var(--border)'}`,
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          {isEdit ? <Edit2 size={18} /> : <UserPlus size={18} />}
+    <Dialog labelledBy={titleId} onClose={onCancel} className="modal-panel--form" testId={isEdit ? 'edit-member-form' : 'add-member-form'}>
+      <div className="modal-header">
+        <h2 id={titleId} className="modal-title">
+          {isEdit ? <Edit2 size={20} aria-hidden="true" /> : <UserPlus size={20} aria-hidden="true" />}
           {isEdit ? 'Edit Member' : 'Add New Member'}
-        </h3>
-        {isEdit && onCancel && (
-          <button type="button" aria-label="Cancel editing" onClick={onCancel} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-            <X size={18} />
-          </button>
-        )}
+        </h2>
+        <button type="button" className="modal-close" aria-label="Close" onClick={onCancel}>
+          <X size={18} />
+        </button>
       </div>
-      <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <div className="form-group">
-          <label htmlFor={`${uid}-name`}>Full Name</label>
-          <input id={`${uid}-name`} type="text" className="form-input" placeholder={isEdit ? undefined : 'John Doe'} value={draft.name} maxLength={LIMITS.name} onChange={e => update({ name: e.target.value })} required />
+      <form onSubmit={handleSubmit} noValidate className="member-form">
+        <div className="member-form__row">
+          <div className="form-group">
+            <label htmlFor={`${uid}-name`}>Full Name</label>
+            <input id={`${uid}-name`} data-autofocus type="text" className="form-input" placeholder={isEdit ? undefined : 'John Doe'} value={draft.name} maxLength={LIMITS.name} onChange={e => update({ name: e.target.value })} required />
+          </div>
+          <div className="form-group">
+            <label htmlFor={`${uid}-role`}>Role / Position</label>
+            <input id={`${uid}-role`} type="text" className="form-input" placeholder={isEdit ? undefined : 'Software Engineer'} value={draft.role} maxLength={LIMITS.role} onChange={e => update({ role: e.target.value })} required />
+          </div>
         </div>
         <div className="form-group">
-          <label htmlFor={`${uid}-role`}>Role / Position</label>
-          <input id={`${uid}-role`} type="text" className="form-input" placeholder={isEdit ? undefined : 'Software Engineer'} value={draft.role} maxLength={LIMITS.role} onChange={e => update({ role: e.target.value })} required />
+          <label htmlFor={`${uid}-parent`}>Reports to</label>
+          <select id={`${uid}-parent`} className="form-input" value={draft.parentId} onChange={e => update({ parentId: e.target.value })}>
+            {allowRoot && <option value="">No Parent (Root)</option>}
+            {parentOptions.map(member => (
+              <option key={member.id} value={member.id}>
+                {member.name} ({member.role})
+              </option>
+            ))}
+          </select>
         </div>
         <div className="form-group">
           <label htmlFor={`${uid}-image`}>Image URL (Optional)</label>
@@ -93,45 +90,34 @@ export function MemberForm({ mode, initial, parentOptions, allowRoot, parentId, 
           <textarea
             id={`${uid}-details`}
             className="form-input"
-            style={{ minHeight: '80px', resize: 'vertical', fontFamily: 'inherit' }}
+            style={{ minHeight: '96px', resize: 'vertical', fontFamily: 'inherit' }}
             placeholder={'• Responsibility 1\n• Responsibility 2'}
             value={draft.details}
             maxLength={LIMITS.details}
             onChange={e => update({ details: e.target.value })}
           />
         </div>
-        <div className="form-group">
-          <label htmlFor={`${uid}-parent`}>Reports to</label>
-          <select
-            id={`${uid}-parent`}
-            className="form-input"
-            value={currentParent}
-            onChange={e => (onParentChange ? onParentChange(e.target.value) : update({ parentId: e.target.value }))}
-          >
-            {allowRoot && <option value="">No Parent (Root)</option>}
-            {parentOptions.map(member => (
-              <option key={member.id} value={member.id}>
-                {member.name} ({member.role})
-              </option>
-            ))}
-          </select>
-        </div>
         {error && (
           <div role="alert" className="form-error">
             {error}
           </div>
         )}
-        <button type="submit" className="btn-primary" style={{ marginTop: '0.5rem' }}>
-          {isEdit ? (
-            'Update Member'
-          ) : (
-            <>
-              <Plus size={18} />
-              Add to Chart
-            </>
-          )}
-        </button>
+        <div className="modal-actions">
+          <button type="button" className="btn-secondary" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="submit" className="btn-primary">
+            {isEdit ? (
+              'Update Member'
+            ) : (
+              <>
+                <Plus size={18} aria-hidden="true" />
+                Add to Chart
+              </>
+            )}
+          </button>
+        </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

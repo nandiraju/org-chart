@@ -26,3 +26,6 @@ dist-ssr
 # Test artifacts
 test-results
 playwright-report
+
+# Coverage reports
+coverage
