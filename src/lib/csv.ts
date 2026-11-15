@@ -138,3 +138,10 @@ export function parseMembersCSV(text: string): CSVImportResult {
 
   return { members, errors, warnings, issues: validateHierarchy(members) };
 }
+
+/** `my_team_2026-11-15.csv`: a filesystem-safe chart name plus the *local* calendar date. */
+export function exportFilename(chartName: string | undefined, date: Date = new Date()): string {
+  const safeName = (chartName ?? 'chart').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'chart';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${safeName}_${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.csv`;
+}

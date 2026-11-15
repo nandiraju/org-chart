@@ -8,20 +8,24 @@ import { TopBar } from './components/TopBar';
 import { SearchBox } from './components/SearchBox';
 import type { Layout, Member, SavedChart, Theme } from './types';
 import { safeImageUrl } from './lib/html';
-import { membersToCSV, parseMembersCSV } from './lib/csv';
+import { exportFilename, membersToCSV, parseMembersCSV } from './lib/csv';
 import { generateId, getRoots, getValidParentOptions, removeMemberCascade, validateHierarchy } from './lib/tree';
 import {
+  STORAGE_KEY,
   createInitialData,
   loadCharts,
   loadCurrentChartId,
   loadLayout,
   loadTheme,
   saveCharts,
+  saveCurrentChartId,
   saveLayout,
   saveTheme,
 } from './lib/storage';
 
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+/** Browsers can cancel a download if its blob URL is revoked right after the click, so keep it alive for a while. */
+const REVOKE_URL_DELAY_MS = 40_000;
 
 type MemberDialogState = { mode: 'add' } | { mode: 'edit'; id: string } | null;
 
@@ -76,19 +80,49 @@ function App() {
 
   useEffect(() => saveLayout(layout), [layout]);
 
+  // Autosave. Warn once per failure streak: otherwise a full or blocked storage silently loses every edit.
+  const saveWarned = useRef(false);
   useEffect(() => {
-    saveCharts(charts, currentChartId);
-  }, [charts, currentChartId]);
+    if (saveCharts(charts)) {
+      saveWarned.current = false;
+      return;
+    }
+    if (saveWarned.current) return;
+    saveWarned.current = true;
+    openModal({
+      type: 'alert',
+      title: 'Changes Not Saved',
+      description: 'Your latest changes could not be saved because browser storage is full or unavailable. Export to CSV to keep a backup.',
+    });
+  }, [charts, openModal]);
+
+  useEffect(() => {
+    saveCurrentChartId(currentChartId);
+  }, [currentChartId]);
+
+  // Another tab saved its charts: adopt them, otherwise our next save would silently overwrite that work.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      const incoming = loadCharts();
+      setCharts(prev => (JSON.stringify(prev) === JSON.stringify(incoming) ? prev : incoming));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // Sync fullscreen state with the native browser fullscreen API.
+  const fitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!getFullscreenElement());
-      setTimeout(() => chartRef.current?.fit(), 250);
+      clearTimeout(fitTimer.current);
+      fitTimer.current = setTimeout(() => chartRef.current?.fit(), 250);
     };
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
     return () => {
+      clearTimeout(fitTimer.current);
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
     };
@@ -204,10 +238,14 @@ function App() {
       confirmLabel: 'Delete',
       danger: true,
       onConfirm: () => {
-        const remaining = { ...charts };
-        delete remaining[currentChartId];
-        setCharts(remaining);
-        switchChart(Object.keys(remaining)[0]);
+        const deletedId = currentChartId;
+        const nextId = Object.keys(charts).find(id => id !== deletedId);
+        setCharts(prev => {
+          const remaining = { ...prev };
+          delete remaining[deletedId];
+          return remaining;
+        });
+        if (nextId) switchChart(nextId);
       },
     });
   };
@@ -258,22 +296,23 @@ function App() {
   const exportToCSV = () => {
     const blob = new Blob(['\uFEFF' + membersToCSV(data)], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const safeName = (activeChart?.name ?? 'chart').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'chart';
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${safeName}_${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = exportFilename(activeChart?.name);
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_URL_DELAY_MS);
   };
 
   const savedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(savedTimer.current), []);
 
   const manualSave = () => {
-    if (!saveCharts(charts, currentChartId)) {
+    const chartsSaved = saveCharts(charts);
+    const currentSaved = saveCurrentChartId(currentChartId);
+    if (!chartsSaved || !currentSaved) {
       openModal({ type: 'alert', title: 'Save Failed', description: 'Your browser storage is full or unavailable. Export to CSV to keep a backup.' });
       return;
     }
@@ -326,6 +365,7 @@ function App() {
         <div className="org-chart-wrapper">
           <OrgChartWrapper
             ref={chartRef}
+            chartId={currentChartId}
             data={data}
             layout={layout}
             onNodeClick={handleNodeClick}

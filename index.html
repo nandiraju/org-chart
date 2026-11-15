@@ -6,8 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Build, search and share interactive organizational charts. Import and export CSV, switch layouts and themes, all stored locally in your browser." />
     <meta name="theme-color" content="#050508" />
+    <!-- Applies the saved theme before first paint so light-theme users don't see a dark flash. Keep in sync with THEME_KEY in src/lib/storage.ts. -->
+    <script>
+      try {
+        if (localStorage.getItem('theme') === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      } catch (e) {
+        /* storage blocked: fall back to the default dark theme */
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Only the weights the UI uses. A <link> (not a CSS @import) lets the browser fetch fonts in parallel with the app CSS. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
     <title>Org Chart Builder</title>
   </head>
   <body>

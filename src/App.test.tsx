@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { OrgChart } from 'd3-org-chart';
 import App from './App';
 import { STORAGE_KEY } from './lib/storage';
 import type { Member, SavedChart } from './types';
@@ -352,8 +353,7 @@ describe('App', () => {
     expect(alert).toHaveTextContent(/exactly one top-level member/i);
   });
 
-  it('exports the active chart as CSV', async () => {
-    const user = userEvent.setup();
+  it('exports the active chart as CSV and revokes the blob URL only after the download has had time to start', async () => {
     seed(team, 'My Team!');
     const createObjectURL = vi.fn(() => 'blob:test');
     const revokeObjectURL = vi.fn();
@@ -361,15 +361,24 @@ describe('App', () => {
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     render(<App />);
-    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
 
-    expect(clickSpy).toHaveBeenCalledTimes(1);
-    const anchor = clickSpy.mock.contexts[0] as HTMLAnchorElement;
-    expect(anchor.download).toMatch(/^my_team_\d{4}-\d{2}-\d{2}\.csv$/);
-    const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0];
-    const text = await blob.text();
-    expect(text).toContain('"Grace Hopper"');
-    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:test'));
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      const anchor = clickSpy.mock.contexts[0] as HTMLAnchorElement;
+      expect(anchor.download).toMatch(/^my_team_\d{4}-\d{2}-\d{2}\.csv$/);
+      const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0];
+      expect(await blob.text()).toContain('"Grace Hopper"');
+
+      // Revoking immediately can cancel the download in Safari/Firefox.
+      vi.advanceTimersByTime(1000);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(40_000);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:test');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('switches and persists theme and layout', async () => {
@@ -389,5 +398,207 @@ describe('App', () => {
     const save = screen.getByRole('button', { name: 'Save changes' });
     await user.click(save);
     expect(save).toHaveClass('is-success');
+  });
+
+  describe('multiple charts', () => {
+    const seedTwoCharts = () => {
+      const charts: Record<string, SavedChart> = {
+        a: { id: 'a', name: 'Chart A', data: team },
+        b: { id: 'b', name: 'Chart B', data: team.map(m => ({ ...m, name: `${m.name} (B)` })) },
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(charts));
+    };
+
+    it('does not carry collapsed state over to another chart that reuses the same ids', async () => {
+      const user = userEvent.setup();
+      seedTwoCharts();
+      render(<App />);
+      const count = () => chart().querySelectorAll('.org-node').length;
+      await waitFor(() => expect(count()).toBe(4));
+      await user.click(screen.getByRole('button', { name: 'Collapse all' }));
+      await waitFor(() => expect(count()).toBe(1));
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /select active chart/i }), 'b');
+      await waitFor(() => expect(count()).toBe(4));
+      expect(chart().textContent).toContain('Grace Hopper (B)');
+      expect(chart().textContent).not.toContain('Chart A');
+    });
+
+    it('frames the newly shown chart instead of keeping the previous pan and zoom', async () => {
+      const user = userEvent.setup();
+      seedTwoCharts();
+      const fit = vi.spyOn(OrgChart.prototype, 'fit');
+      render(<App />);
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
+      expect(fit).not.toHaveBeenCalled(); // the very first render keeps d3's default placement
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /select active chart/i }), 'b');
+      await waitFor(() => expect(chart().textContent).toContain('(B)'));
+      expect(fit).toHaveBeenCalledWith({ animate: false });
+    });
+
+    it('wipes the old chart before drawing the new one so d3 never animates every node out at once', async () => {
+      const user = userEvent.setup();
+      seedTwoCharts();
+      render(<App />);
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
+      const original = OrgChart.prototype.render;
+      const dataSizes: number[] = [];
+      vi.spyOn(OrgChart.prototype, 'render').mockImplementation(function (this: OrgChart) {
+        dataSizes.push((this.getChartState().data as unknown[]).length);
+        return original.call(this);
+      });
+      await user.selectOptions(screen.getByRole('combobox', { name: /select active chart/i }), 'b');
+      await waitFor(() => expect(chart().textContent).toContain('(B)'));
+      expect(dataSizes).toEqual([0, 4]); // cleared first, then the new members
+    });
+  });
+
+  describe('search highlight', () => {
+    it('re-renders once per selection, not once to clear and once to highlight', async () => {
+      const user = userEvent.setup();
+      seed(team);
+      render(<App />);
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
+      const render_ = vi.spyOn(OrgChart.prototype, 'render');
+      const clearHighlighting = vi.spyOn(OrgChart.prototype, 'clearHighlighting');
+
+      await user.type(screen.getByRole('combobox', { name: /search members/i }), 'engin');
+      await user.click(screen.getByRole('option', { name: /alan turing/i }));
+      expect(render_).toHaveBeenCalledTimes(1);
+      expect(clearHighlighting).not.toHaveBeenCalled();
+      await waitFor(() => expect(chart().querySelector('[data-node-id="3"]')).toHaveClass('org-node--highlighted'));
+    });
+
+    it('survives editing another member', async () => {
+      const user = userEvent.setup();
+      seed(team);
+      render(<App />);
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
+      await user.type(screen.getByRole('combobox', { name: /search members/i }), 'engin');
+      await user.click(screen.getByRole('option', { name: /alan turing/i }));
+      await waitFor(() => expect(chart().querySelector('[data-node-id="3"]')).toHaveClass('org-node--highlighted'));
+
+      fireEvent.click(chart().querySelector('[data-action="edit"][data-id="4"]')!);
+      const form = within(screen.getByRole('dialog', { name: 'Edit Member' }));
+      await user.clear(form.getByLabelText('Role / Position'));
+      await user.type(form.getByLabelText('Role / Position'), 'Chief Financial Officer');
+      await user.click(form.getByRole('button', { name: /update member/i }));
+
+      await waitFor(() => expect(chart().textContent).toContain('Chief Financial Officer'));
+      expect(chart().querySelector('[data-node-id="3"]')).toHaveClass('org-node--highlighted');
+    });
+
+    it('clearing the search removes the highlight', async () => {
+      const user = userEvent.setup();
+      seed(team);
+      render(<App />);
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
+      await user.type(screen.getByRole('combobox', { name: /search members/i }), 'engin');
+      await user.click(screen.getByRole('option', { name: /alan turing/i }));
+      await waitFor(() => expect(chart().querySelector('.org-node--highlighted')).not.toBeNull());
+      await user.click(screen.getByRole('button', { name: /clear search/i }));
+      await waitFor(() => expect(chart().querySelector('.org-node--highlighted')).toBeNull());
+    });
+  });
+
+  it('resizing only resizes the SVG viewport and does not rebuild every card', async () => {
+    const original = globalThis.ResizeObserver;
+    let notify: ResizeObserverCallback = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          notify = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      seed(team);
+      render(<App />);
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
+      const render_ = vi.spyOn(OrgChart.prototype, 'render');
+
+      act(() => notify([{ contentRect: { width: 640, height: 480 } } as ResizeObserverEntry], {} as ResizeObserver));
+      await waitFor(() => expect(chart().querySelector('svg.svg-chart-container')).toHaveAttribute('width', '640'));
+      expect(chart().querySelector('svg.svg-chart-container')).toHaveAttribute('height', '480');
+      expect(render_).not.toHaveBeenCalled();
+
+      // A collapsed (0x0) container, e.g. a hidden tab, must not shrink the SVG to nothing.
+      act(() => notify([{ contentRect: { width: 0, height: 0 } } as ResizeObserverEntry], {} as ResizeObserver));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(chart().querySelector('svg.svg-chart-container')).toHaveAttribute('width', '640');
+    } finally {
+      vi.stubGlobal('ResizeObserver', original);
+    }
+  });
+
+  describe('persistence', () => {
+    it('warns once, instead of failing silently, when autosave cannot write to storage', async () => {
+      const user = userEvent.setup();
+      seed(team);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError');
+      });
+      render(<App />);
+
+      const alert = await screen.findByRole('alertdialog');
+      expect(alert).toHaveTextContent('Changes Not Saved');
+      expect(alert).toHaveTextContent(/could not be saved/i);
+      await user.click(within(alert).getByRole('button', { name: 'OK' }));
+
+      // The next failing save doesn't nag again.
+      const form = openAddForm();
+      await user.type(form.getByLabelText('Full Name'), 'Margaret Hamilton');
+      await user.type(form.getByLabelText('Role / Position'), 'Engineer');
+      await user.click(form.getByRole('button', { name: /add to chart/i }));
+      await waitFor(() => expect(chart().textContent).toContain('Margaret Hamilton'));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+
+    it('adopts charts saved by another tab instead of overwriting them later', async () => {
+      seed(team);
+      render(<App />);
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
+
+      const updated: Record<string, SavedChart> = {
+        seeded: { id: 'seeded', name: 'Seeded', data: [...team, { id: '5', parentId: '1', name: 'Margaret Hamilton', role: 'Engineer' }] },
+      };
+      const raw = JSON.stringify(updated);
+      const fromOtherTab = (init: StorageEventInit) => act(() => void window.dispatchEvent(new StorageEvent('storage', init)));
+
+      // Unrelated keys and removals are ignored.
+      localStorage.setItem(STORAGE_KEY, raw);
+      fromOtherTab({ key: 'theme', newValue: 'light' });
+      fromOtherTab({ key: STORAGE_KEY, newValue: null });
+      expect(chart().textContent).not.toContain('Margaret Hamilton');
+
+      fromOtherTab({ key: STORAGE_KEY, newValue: raw });
+      await waitFor(() => expect(chart().textContent).toContain('Margaret Hamilton'));
+      expect(storedData()).toHaveLength(5);
+
+      // An event that carries what we already have must not redraw the chart.
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(5));
+      const render_ = vi.spyOn(OrgChart.prototype, 'render');
+      fromOtherTab({ key: STORAGE_KEY, newValue: localStorage.getItem(STORAGE_KEY) });
+      expect(render_).not.toHaveBeenCalled();
+    });
+
+    it('does not rewrite every chart when only the active chart changes', async () => {
+      const user = userEvent.setup();
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ a: { id: 'a', name: 'A', data: team }, b: { id: 'b', name: 'B', data: team } }),
+      );
+      render(<App />);
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
+      const setItem = vi.spyOn(Storage.prototype, 'setItem');
+      await user.selectOptions(screen.getByRole('combobox', { name: /select active chart/i }), 'b');
+      expect(setItem.mock.calls.map(([key]) => key)).toEqual(['org_viz_current_id']);
+    });
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sampleCsv from '../../actual.csv?raw';
 import type { Member } from '../types';
-import { membersToCSV, parseCSV, parseMembersCSV, toCSVField } from './csv';
+import { exportFilename, membersToCSV, parseCSV, parseMembersCSV, toCSVField } from './csv';
 
 describe('parseCSV', () => {
   it('parses simple rows', () => {
@@ -85,5 +85,21 @@ describe('parseMembersCSV', () => {
     expect(issues).toEqual([]);
     expect(members.length).toBeGreaterThan(40);
     expect(members[0]).toMatchObject({ id: '1', parentId: '', name: 'Srikanth Nandiraju', role: 'CTO' });
+  });
+});
+
+describe('exportFilename', () => {
+  it('slugifies the chart name and appends the local date', () => {
+    expect(exportFilename('My Team!', new Date(2026, 10, 5))).toBe('my_team_2026-11-05.csv');
+  });
+
+  it('uses the local calendar date, not the UTC one', () => {
+    // 23:30 local on Dec 31 is already Jan 1 in UTC for any zone behind UTC; the filename must keep the local day.
+    expect(exportFilename('x', new Date(2026, 11, 31, 23, 30))).toBe('x_2026-12-31.csv');
+  });
+
+  it('falls back to "chart" when the name has no usable characters', () => {
+    expect(exportFilename('***', new Date(2026, 0, 2))).toBe('chart_2026-01-02.csv');
+    expect(exportFilename(undefined, new Date(2026, 0, 2))).toBe('chart_2026-01-02.csv');
   });
 });

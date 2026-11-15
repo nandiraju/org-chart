@@ -10,6 +10,7 @@ import {
   loadLayout,
   loadTheme,
   saveCharts,
+  saveCurrentChartId,
 } from './storage';
 
 describe('loadCharts', () => {
@@ -60,9 +61,14 @@ describe('loadCharts', () => {
 describe('saveCharts', () => {
   it('persists and reports success', () => {
     const charts = loadCharts();
-    expect(saveCharts(charts, DEFAULT_CHART_ID)).toBe(true);
+    expect(saveCharts(charts)).toBe(true);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(charts);
-    expect(localStorage.getItem(CURRENT_CHART_KEY)).toBe(DEFAULT_CHART_ID);
+  });
+
+  it('saves the current chart id independently of the charts', () => {
+    expect(saveCurrentChartId('abc')).toBe(true);
+    expect(localStorage.getItem(CURRENT_CHART_KEY)).toBe('abc');
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it('reports failure when storage throws (quota exceeded)', () => {
@@ -70,7 +76,8 @@ describe('saveCharts', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
-    expect(saveCharts(loadCharts(), DEFAULT_CHART_ID)).toBe(false);
+    expect(saveCharts(loadCharts())).toBe(false);
+    expect(saveCurrentChartId('abc')).toBe(false);
   });
 });
 

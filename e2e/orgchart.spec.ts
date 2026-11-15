@@ -370,3 +370,85 @@ test('the retired Aura theme falls back to Dark', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Aura' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Dark', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('a saved light theme is applied before the app script runs (no dark flash)', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('theme', 'light'));
+  // Without the bundle there is no React and no effect to set the theme: only the inline bootstrap can.
+  await page.route('**/assets/*.js', route => route.abort());
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(chart(page)).toHaveCount(0);
+});
+
+test.describe('switching between charts', () => {
+  const chartSelect = (page: Page) => page.getByRole('combobox', { name: /select active chart/i });
+
+  test('frames the newly shown chart instead of inheriting the previous pan and zoom', async ({ page }) => {
+    await importSample(page);
+    await page.getByRole('button', { name: 'Fit to screen' }).click(); // a wide tree, zoomed far out
+    await page.waitForTimeout(700);
+    await chartSelect(page).selectOption({ label: 'Default Chart' });
+    await expect(nodes(page)).toHaveCount(1);
+
+    // One card should fill a good part of the canvas, fully inside it (it was a ~40px speck before).
+    const box = await nodeBox(page, '1');
+    const area = (await chart(page).boundingBox())!;
+    expect(box.width).toBeGreaterThan(250);
+    expect(box.x).toBeGreaterThanOrEqual(area.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width);
+    expect(box.y).toBeGreaterThanOrEqual(area.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height);
+    // (the afterEach hook also fails this test on any console error, e.g. d3's translate(NaN,NaN) on exit)
+  });
+
+  test('does not carry collapsed branches over to a chart that reuses the same ids', async ({ page }) => {
+    await importSample(page);
+    await page.getByRole('button', { name: 'Collapse all' }).click();
+    await expect(nodes(page)).toHaveCount(1);
+
+    // Re-import the same file: a second chart whose members have exactly the same ids.
+    await importSample(page);
+    await expect(nodes(page)).toHaveCount(SAMPLE_COUNT);
+  });
+});
+
+test('the search results close when clicking elsewhere, keeping the query', async ({ page }) => {
+  await importSample(page);
+  const search = page.getByRole('combobox', { name: /search members/i });
+  await search.fill('a');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await chart(page).click({ position: { x: 5, y: 5 } });
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(search).toHaveValue('a');
+
+  // Arrow keys + Enter work from the keyboard alone.
+  await search.focus();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await search.press('ArrowDown');
+  await search.press('ArrowDown');
+  const active = page.getByRole('listbox').getByRole('option', { selected: true }); // not the chart picker's native <option>
+  await expect(active).toHaveCount(1);
+  await expect(search).toHaveAttribute('aria-activedescendant', (await active.getAttribute('id'))!);
+  await search.press('Enter');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(chart(page).locator('.org-node--highlighted')).toHaveCount(1);
+});
+
+test('resizing the window does not rebuild every card in the chart', async ({ page }) => {
+  await importSample(page);
+  await page.waitForTimeout(600); // let the import's own transitions settle
+  await page.evaluate(() => {
+    const w = window as unknown as { __cardResets: number };
+    w.__cardResets = 0;
+    new MutationObserver(records => {
+      for (const r of records) if ((r.target as Element).classList?.contains('node-foreign-object-div')) w.__cardResets++;
+    }).observe(document.querySelector('.org-chart-container')!, { childList: true, subtree: true });
+  });
+  for (const width of [1380, 1300, 1200, 1100]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(120);
+  }
+  const container = (await chart(page).boundingBox())!;
+  await expect.poll(async () => Number(await chart(page).locator('svg.svg-chart-container').getAttribute('width'))).toBeCloseTo(container.width, 0);
+  expect(await page.evaluate(() => (window as unknown as { __cardResets: number }).__cardResets)).toBe(0);
+});

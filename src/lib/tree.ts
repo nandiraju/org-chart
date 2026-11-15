@@ -46,20 +46,6 @@ export function getRoots(data: Member[]): Member[] {
   return data.filter(m => !m.parentId);
 }
 
-/** Ancestor chain from the member's parent up to the root (cycle-safe). */
-export function getAncestorIds(data: Member[], id: string): string[] {
-  const byId = new Map(data.map(m => [m.id, m]));
-  const chain: string[] = [];
-  const seen = new Set<string>([id]);
-  let current = byId.get(id);
-  while (current?.parentId && !seen.has(current.parentId)) {
-    chain.push(current.parentId);
-    seen.add(current.parentId);
-    current = byId.get(current.parentId);
-  }
-  return chain;
-}
-
 export interface HierarchyIssue {
   type: 'empty-id' | 'duplicate-id' | 'missing-parent' | 'self-parent' | 'cycle' | 'multiple-roots' | 'no-root';
   message: string;

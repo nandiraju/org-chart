@@ -1,4 +1,4 @@
-import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 interface TooltipProps {
@@ -38,6 +38,16 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, description
   }, [position]);
   const hide = useCallback(() => setCoords(null), []);
   const isVisible = coords !== null;
+
+  // Escape dismisses a visible tooltip without moving focus or the pointer (WCAG 1.4.13).
+  useEffect(() => {
+    if (!isVisible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') hide();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isVisible, hide]);
 
   // After the tooltip is laid out, shift it back inside the viewport if it overflows.
   useLayoutEffect(() => {

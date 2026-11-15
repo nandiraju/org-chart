@@ -70,6 +70,22 @@ describe('Tooltip', () => {
     expect(screen.getByRole('tooltip').style).toMatchObject(expected);
   });
 
+  it('Escape dismisses a visible tooltip and other keys do not', async () => {
+    const user = userEvent.setup();
+    render(
+      <Tooltip content="Save">
+        <button type="button">Target</button>
+      </Tooltip>,
+    );
+    await user.tab(); // keyboard focus shows the tooltip
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    await user.keyboard('a');
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(screen.getByRole('button')).toHaveFocus(); // dismissing must not steal or move focus
+  });
+
   it('nudges a tooltip left when it would overflow the right edge of the viewport', async () => {
     const user = userEvent.setup();
     vi.stubGlobal('innerWidth', 1000);

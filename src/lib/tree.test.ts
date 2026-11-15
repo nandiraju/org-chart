@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Member } from '../types';
 import {
   generateId,
-  getAncestorIds,
   getDescendantIds,
   getRoots,
   getValidParentOptions,
@@ -75,18 +74,9 @@ describe('getValidParentOptions', () => {
   });
 });
 
-describe('getRoots / getAncestorIds', () => {
+describe('getRoots', () => {
   it('finds roots', () => {
     expect(getRoots(tree).map(x => x.id)).toEqual(['1']);
-  });
-
-  it('walks up to the root', () => {
-    expect(getAncestorIds(tree, '7')).toEqual(['5', '2', '1']);
-    expect(getAncestorIds(tree, '1')).toEqual([]);
-  });
-
-  it('is cycle-safe', () => {
-    expect(getAncestorIds([m('a', 'b'), m('b', 'a')], 'a')).toEqual(['b']);
   });
 });
 

@@ -47,6 +47,7 @@ src/
   App.tsx                  # App shell: grid of <TopBar> + chart area (no sidebar), dialogs, all state
   App.test.tsx             # Integration tests (real d3 render in jsdom)
   main.tsx
+  indexHtml.test.ts        # Checks the inline pre-paint theme script and the Google Fonts <link> in /index.html
   types.ts                 # Member, SavedChart, Layout ('top'|'left'|'bottom'|'right'), Theme ('dark'|'light')
   index.css                # Design tokens + all styles. Dark theme = :root, light theme = [data-theme="light"]
   d3-org-chart.d.ts        # Hand-written typings for the chart library's fluent API
@@ -59,11 +60,11 @@ src/
     SearchBox.tsx          # Search combobox (owns query/open state; App keys it by chart id so it resets on chart switch)
     Tooltip.tsx            # Portal tooltip (hover + keyboard focus), clamped 8px inside the viewport
   lib/                     # Pure, unit-tested logic
-    tree.ts                # IDs, descendants/ancestors, cascade delete, validateHierarchy (cycles, roots, orphans, dupes), normalizeMember
-    csv.ts                 # RFC-4180 parse, export; headers: id,parentId,name,role,imageUrl,details
-    html.ts                # escapeHtml, renderDetails (DOMPurify), safeImageUrl, initials avatar fallback
+    tree.ts                # IDs, descendants, cascade delete, validateHierarchy (cycles, roots, orphans, dupes), normalizeMember
+    csv.ts                 # RFC-4180 parse, export, exportFilename (local date); headers: id,parentId,name,role,imageUrl,details
+    html.ts                # escapeHtml, renderDetails (DOMPurify), safeImageUrl, initials avatar fallback; memoizeBounded caches the pure, per-render helpers
     nodeTemplate.ts        # Node HTML (300x250), renderExpandButton, placeholderBullets
-    storage.ts             # localStorage keys, tolerant load (corrupt JSON gets backed up), theme/layout persistence
+    storage.ts             # localStorage keys, tolerant load (corrupt JSON gets backed up), saveCharts / saveCurrentChartId (separate writes), theme/layout persistence
 e2e/orgchart.spec.ts       # Playwright suite: uses actual.csv (48 members), plus contrast checks per theme
 actual.csv                 # Sample real-world data used by the e2e tests
 ```
@@ -76,7 +77,13 @@ actual.csv                 # Sample real-world data used by the e2e tests
   - `theme`: the saved theme.
   - `org_viz_layout`: the saved layout.
 - If `org_viz_charts_v2` is corrupt, it is copied to `org_viz_charts_v2_corrupt_backup` and the defaults load.
+- Autosave runs from an effect in `App` whenever `charts` changes. `saveCharts` and `saveCurrentChartId` are separate on purpose: switching charts must not re-serialise every chart.
+  - If a save fails (quota full, storage blocked), a "Changes Not Saved" alert opens **once per failure streak**. Don't turn that into a per-edit popup, and don't swallow the return value.
+  - Autosave is immediate, not debounced: a debounce can lose the last edit when the tab closes.
+- `App` listens for the `storage` event and adopts the charts another tab saved (skipped when identical, so there's no redraw or ping-pong). Without this, the next autosave would overwrite the other tab's work. Each tab keeps its own current chart.
 - `loadTheme()` returns `'light'` only if `'light'` is saved. Any other value, including the retired `'aura'`, falls back to `'dark'`.
+- `index.html` has an inline classic `<script>` that sets `data-theme="light"` before first paint (otherwise light-theme users get a dark flash until React mounts). It reads the literal key `'theme'`: **keep it in sync with `THEME_KEY`** (`indexHtml.test.ts` fails if it drifts).
+- Fonts: Poppins comes from a `<link>` in `index.html` with weights 400/500/600/700 only. It is deliberately not a CSS `@import` (render-blocking chain). If the CSS starts using another weight, add it to that URL.
 
 ## Theming rules
 - There are exactly two themes: **Dark** (`:root`) and **Light** (`[data-theme="light"]` on `<html>`). Don't add a third without being asked.
@@ -123,6 +130,14 @@ actual.csv                 # Sample real-world data used by the e2e tests
 
 ## d3-org-chart gotchas
 - The library **mutates the data objects** you give it. Always pass copies (the wrapper already does).
+- `OrgChartWrapper` takes a `chartId` prop. When it changes, the wrapper clears the chart (`data([]).render()`), drops all per-node state and calls `fit({ animate: false })`.
+  - Why: when every node leaves at once, d3's exit animation reads the old root's missing parent and logs `translate(NaN,NaN)` (one console error per node); same ids across charts would also inherit collapsed state; and the new chart would keep the old pan/zoom (it can look tiny or off-screen).
+  - Pass something that identifies the chart, not the data.
+- Every `chart.render()` / `update()` rewrites the HTML of **all** cards (d3's `restyleForeignObjectElements`), about 185 ms per call at 1200 members. Don't call it when you don't have to:
+  - Resizing only updates `chart.svgWidth/svgHeight` plus the `<svg>` `width`/`height` attributes (no `render()`).
+  - `highlightNode` clears the `_highlighted` flags itself and renders **once**. `clearHighlighting()` renders too, so it's only used for "clear".
+- Per-node `_expanded` and `_highlighted` flags are carried over by id when `data` changes (edits don't collapse the tree or drop the search highlight).
+- `chart.duration(0)` is set when the user prefers reduced motion, because d3's JS transitions ignore the CSS rule.
 - `chart.center()` doesn't exist. Use `setCentered(id).render()` or the fit/zoom APIs.
 - When you use a new library method, add it to `src/d3-org-chart.d.ts`.
 - Node content is an HTML string. **Escape everything** with `escapeHtml`, render `details` only through `renderDetails`, and check image URLs with `safeImageUrl`.
@@ -149,6 +164,10 @@ actual.csv                 # Sample real-world data used by the e2e tests
   - Dialogs close on a successful submit. They stay open and show the error when validation fails.
   - Tests find the dialogs by role and name ("Add New Member", "Edit Member") or by test ID (`add-member-form`, `edit-member-form`).
 - Give every interactive element a stable accessible name or ID, because the tests query by role and name.
+- `SearchBox` is an ARIA combobox: ArrowUp/Down move the active option (`aria-activedescendant`, wraps), Enter picks the active one (or the first), Escape clears, and the list closes when focus leaves the control.
+  - The listbox's `onMouseDown={preventDefault}` is load-bearing: it keeps focus in the input so the blur handler doesn't close the list before the click lands (Safari doesn't focus buttons on click).
+- `Tooltip` closes on Escape (WCAG 1.4.13).
+- Only memoize pure functions with `memoizeBounded` (`renderDetails`, `initialsAvatar`). The cache holds the output string, so the function must depend on nothing but its argument.
 - Keep the existing visual language (Poppins, node layout, blue accent) unless asked to change it.
 - The placeholder bullets in nodes (`placeholderBullets`) are intentional for now. Removing them is a product decision.
 - Don't commit or push unless the user asks.

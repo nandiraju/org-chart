@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { avatarFor, escapeHtml, getInitials, initialsAvatar, renderDetails, safeImageUrl } from './html';
+import { describe, expect, it, vi } from 'vitest';
+import DOMPurify from 'dompurify';
+import { avatarFor, escapeHtml, getInitials, initialsAvatar, memoizeBounded, renderDetails, safeImageUrl } from './html';
 import { placeholderBullets, renderExpandButton, renderNodeContent } from './nodeTemplate';
 
 describe('escapeHtml', () => {
@@ -22,6 +23,38 @@ describe('renderDetails', () => {
     const out = renderDetails('• one\n• two & <three');
     expect(out).toContain('white-space: pre-line');
     expect(out).toContain('two &amp; &lt;three');
+  });
+});
+
+describe('memoizeBounded', () => {
+  it('computes each key once, including falsy results', () => {
+    const fn = vi.fn((n: number) => (n === 0 ? '' : String(n)));
+    const memo = memoizeBounded(fn);
+    expect([memo(0), memo(0), memo(1), memo(1)]).toEqual(['', '', '1', '1']);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('empties itself when full so memory stays bounded', () => {
+    const fn = vi.fn((n: number) => n);
+    const memo = memoizeBounded(fn, 2);
+    memo(1);
+    memo(2);
+    memo(3); // cache was full: cleared, then holds only 3
+    memo(3);
+    expect(fn).toHaveBeenCalledTimes(3);
+    memo(1); // evicted, recomputed
+    expect(fn).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('render caching', () => {
+  it('sanitises identical details only once', () => {
+    const sanitize = vi.spyOn(DOMPurify, 'sanitize');
+    const html = '<b>cache-me</b><script>x</script>';
+    const first = renderDetails(html);
+    const second = renderDetails(html);
+    expect(second).toBe(first);
+    expect(sanitize).toHaveBeenCalledTimes(1);
   });
 });
 

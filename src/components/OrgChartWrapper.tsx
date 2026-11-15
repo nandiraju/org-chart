@@ -5,9 +5,11 @@ import { validateHierarchy } from '../lib/tree';
 import { NODE_HEIGHT, NODE_WIDTH, renderExpandButton, renderNodeContent } from '../lib/nodeTemplate';
 
 /** d3-org-chart mutates the objects it is given, so it only ever receives these private copies. */
-type ChartDatum = Member & { _expanded?: boolean; _highlighted?: boolean };
+type ChartDatum = Member & { _expanded?: boolean; _highlighted?: boolean; _upToTheRootHighlighted?: boolean };
 
 interface Props {
+  /** Identity of the chart being shown. Changing it resets the view and per-node state. */
+  chartId: string;
   data: Member[];
   layout?: Layout;
   onNodeClick: (id: string) => void;
@@ -23,13 +25,14 @@ export interface OrgChartRef {
 }
 
 export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartWrapper(
-  { data, onNodeClick, onEdit, onDelete, layout = 'top' },
+  { chartId, data, onNodeClick, onEdit, onDelete, layout = 'top' },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<OrgChart<ChartDatum> | null>(null);
   const chartDataRef = useRef<ChartDatum[]>([]);
   const renderedLayoutRef = useRef<Layout | null>(null);
+  const renderedChartIdRef = useRef<string | null>(null);
   const callbacksRef = useRef({ onNodeClick, onEdit, onDelete });
 
   // Keep the latest callbacks without re-initialising the chart when their identity changes.
@@ -57,11 +60,19 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
     },
     highlightNode: (id: string | null) => {
       const chart = chartRef.current;
-      if (!chart || !chartDataRef.current.length) return;
-      chart.clearHighlighting();
-      if (id && chartDataRef.current.some(d => d.id === id)) {
-        // setHighlighted expands all ancestors and marks the node as centered.
+      const chartData = chartDataRef.current;
+      if (!chart || !chartData.length) return;
+      // Reset the flags ourselves (including nodes hidden in collapsed branches, which d3 skips).
+      for (const d of chartData) {
+        d._highlighted = false;
+        d._upToTheRootHighlighted = false;
+      }
+      if (id && chartData.some(d => d.id === id)) {
+        // setHighlighted expands all ancestors and marks the node as centered. One render only:
+        // clearHighlighting() would repaint every card first.
         chart.setHighlighted(id).render();
+      } else {
+        chart.clearHighlighting();
       }
     },
   }), []);
@@ -70,7 +81,10 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    chartRef.current = new OrgChart<ChartDatum>();
+    const chart = new OrgChart<ChartDatum>();
+    // d3 animates with its own JS transitions, which the CSS reduced-motion rule can't reach.
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) chart.duration(0);
+    chartRef.current = chart;
 
     const findAction = (target: EventTarget | null) =>
       target instanceof Element ? target.closest<HTMLElement>('[data-action]') : null;
@@ -115,10 +129,13 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const rect = entries[0]?.contentRect;
-        const chart = chartRef.current;
-        if (!rect || !chart || rect.width === 0 || rect.height === 0) return;
-        chart.svgWidth(rect.width).svgHeight(rect.height);
-        if (chartDataRef.current.length) chart.render();
+        const current = chartRef.current;
+        if (!rect || !current || rect.width === 0 || rect.height === 0) return;
+        // Resize only the SVG viewport. A full render() would rebuild every card's HTML on every resize frame.
+        current.svgWidth(rect.width).svgHeight(rect.height);
+        const svg = container.querySelector('svg.svg-chart-container');
+        svg?.setAttribute('width', String(rect.width));
+        svg?.setAttribute('height', String(rect.height));
       });
     });
     observer.observe(container);
@@ -133,25 +150,35 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
       chartRef.current = null;
       chartDataRef.current = [];
       renderedLayoutRef.current = null;
+      renderedChartIdRef.current = null;
     };
   }, []);
 
-  // Re-render when data or layout changes.
+  // Re-render when the chart, its data or the layout changes.
   useEffect(() => {
     const container = containerRef.current;
     const chart = chartRef.current;
     if (!container || !chart) return;
 
-    if (!canRender) {
-      // Clear any previously drawn chart; render() with empty data removes the node/link layers.
+    // A different chart shares nothing with the previous one. Wipe the old nodes straight away rather than
+    // letting d3 animate them out (when every node leaves, its exit animation targets the old root's missing
+    // parent and emits translate(NaN,NaN)), and forget per-node state so equal ids don't inherit it.
+    const chartChanged = renderedChartIdRef.current !== null && renderedChartIdRef.current !== chartId;
+    renderedChartIdRef.current = chartId;
+
+    if (chartChanged || !canRender) {
+      // render() with empty data removes the node/link layers.
       chartDataRef.current = [];
       chart.container(container).data([]).render();
-      return;
     }
+    if (!canRender) return;
 
-    // Preserve each node's expanded/collapsed state across edits; new nodes start expanded.
-    const previous = new Map(chartDataRef.current.map(d => [d.id, d._expanded]));
-    const chartData: ChartDatum[] = data.map(m => ({ ...m, _expanded: previous.get(m.id) ?? true }));
+    // Preserve each node's expanded/collapsed and highlighted state across edits; new nodes start expanded.
+    const previous = new Map(chartDataRef.current.map(d => [d.id, d]));
+    const chartData: ChartDatum[] = data.map(m => {
+      const before = previous.get(m.id);
+      return { ...m, _expanded: before?._expanded ?? true, _highlighted: before?._highlighted ?? false };
+    });
     chartDataRef.current = chartData;
 
     const rect = container.getBoundingClientRect();
@@ -188,14 +215,17 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
         })
         .render();
 
-      if (renderedLayoutRef.current !== null && renderedLayoutRef.current !== layout) {
+      if (chartChanged) {
+        // Frame the new chart; otherwise it inherits the previous chart's pan/zoom and can appear tiny or off-screen.
+        chart.fit({ animate: false });
+      } else if (renderedLayoutRef.current !== null && renderedLayoutRef.current !== layout) {
         chart.fit();
       }
       renderedLayoutRef.current = layout;
     } catch (error) {
       console.error('Error rendering Org Chart:', error);
     }
-  }, [data, layout, canRender]);
+  }, [chartId, data, layout, canRender]);
 
   return (
     <div className="org-chart-host">

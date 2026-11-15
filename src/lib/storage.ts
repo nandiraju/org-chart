@@ -70,9 +70,14 @@ export function loadCharts(): Record<string, SavedChart> {
   }
 }
 
-export function saveCharts(charts: Record<string, SavedChart>, currentChartId: string): boolean {
-  const ok = safeSet(STORAGE_KEY, JSON.stringify(charts));
-  return safeSet(CURRENT_CHART_KEY, currentChartId) && ok;
+/** Persists every chart. Returns false when storage is full or unavailable. */
+export function saveCharts(charts: Record<string, SavedChart>): boolean {
+  return safeSet(STORAGE_KEY, JSON.stringify(charts));
+}
+
+/** Persists which chart is open. Kept separate so switching charts doesn't re-serialise all of them. */
+export function saveCurrentChartId(currentChartId: string): boolean {
+  return safeSet(CURRENT_CHART_KEY, currentChartId);
 }
 
 export function loadCurrentChartId(charts: Record<string, SavedChart>): string {
