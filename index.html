@@ -2,19 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
 
     <title>Org Chart — Team structure, clearly visualized.</title>
     <meta name="application-name" content="Org Chart" />
     <meta
       name="description"
-      content="Design, explore, and share interactive organizational charts. Map reporting lines, search team members instantly, switch layouts and themes, and import or export CSV effortlessly."
+      content="Design, explore, and share interactive organizational charts. Map reporting lines, search team members instantly, switch between four directional layouts, and import or export CSV effortlessly."
     />
     <meta
       name="keywords"
-      content="org chart, organizational chart, team hierarchy, organization structure, reporting lines, company directory, team chart, CSV org chart, interactive org chart"
+      content="org chart, organizational chart, org chart builder, team hierarchy, organization structure, reporting lines, company directory, CSV org chart, interactive org chart"
     />
-    <link rel="canonical" href="https://chart.cend.in/app/" />
+    <link rel="canonical" href="https://chart.cend.in/" />
 
     <!-- Search engine & AI crawler indexing directives -->
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -22,14 +22,14 @@
     <meta name="bingbot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 
     <!-- Sitemap & AI / LLM discovery endpoints -->
-    <link rel="sitemap" type="application/xml" title="Sitemap" href="https://chart.cend.in/app/sitemap.xml" />
-    <link rel="alternate" type="text/plain" title="LLMs.txt" href="https://chart.cend.in/app/llms.txt" />
-    <link rel="alternate" type="text/plain" title="LLMs Full Reference" href="https://chart.cend.in/app/llms-full.txt" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="https://chart.cend.in/sitemap.xml" />
+    <link rel="alternate" type="text/plain" title="LLMs.txt" href="https://chart.cend.in/llms.txt" />
+    <link rel="alternate" type="text/plain" title="LLMs Full Reference" href="https://chart.cend.in/llms-full.txt" />
 
     <!-- Theme colors for dark and light appearance -->
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1c1c" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f5f9" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17171a" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
 
     <!-- App icons & PWA manifest -->
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -48,14 +48,14 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Org Chart" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:url" content="https://chart.cend.in/app/" />
+    <meta property="og:url" content="https://chart.cend.in/" />
     <meta property="og:title" content="Org Chart — Team structure, clearly visualized." />
     <meta
       property="og:description"
       content="Design, explore, and share interactive organizational charts. Map reporting lines, search team members instantly, switch layouts and themes, and import or export CSV effortlessly."
     />
-    <meta property="og:image" content="https://chart.cend.in/app/opengraph-image.png" />
-    <meta property="og:image:secure_url" content="https://chart.cend.in/app/opengraph-image.png" />
+    <meta property="og:image" content="https://chart.cend.in/opengraph-image.png" />
+    <meta property="og:image:secure_url" content="https://chart.cend.in/opengraph-image.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -66,19 +66,19 @@
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://chart.cend.in/app/" />
+    <meta name="twitter:url" content="https://chart.cend.in/" />
     <meta name="twitter:title" content="Org Chart — Team structure, clearly visualized." />
     <meta
       name="twitter:description"
       content="Design, explore, and share interactive organizational charts. Map reporting lines, search team members instantly, switch layouts and themes, and import or export CSV effortlessly."
     />
-    <meta name="twitter:image" content="https://chart.cend.in/app/twitter-image.png" />
+    <meta name="twitter:image" content="https://chart.cend.in/twitter-image.png" />
     <meta
       name="twitter:image:alt"
       content="Org Chart — Team structure, clearly visualized. Preview of an interactive organizational hierarchy chart inside a sleek macOS window."
     />
 
-    <!-- Schema.org Structured Data Graph (WebSite + WebPage + SoftwareApplication + BreadcrumbList) -->
+    <!-- Schema.org Structured Data Graph (WebSite + WebPage + SoftwareApplication + FAQPage) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -93,16 +93,15 @@
           },
           {
             "@type": "WebPage",
-            "@id": "https://chart.cend.in/app/#webpage",
-            "url": "https://chart.cend.in/app/",
+            "@id": "https://chart.cend.in/#webpage",
+            "url": "https://chart.cend.in/",
             "name": "Org Chart — Team structure, clearly visualized.",
-            "description": "Design, explore, and share interactive organizational charts. Map reporting lines, search team members instantly, switch layouts and themes, and import or export CSV effortlessly.",
+            "description": "Design, explore, and share interactive organizational charts. Map reporting lines, search team members instantly, switch between four directional layouts, and import or export CSV effortlessly.",
             "isPartOf": { "@id": "https://chart.cend.in/#website" },
-            "about": { "@id": "https://chart.cend.in/app/#software" },
-            "breadcrumb": { "@id": "https://chart.cend.in/app/#breadcrumb" },
+            "mainEntity": { "@id": "https://chart.cend.in/app/#software" },
             "primaryImageOfPage": {
               "@type": "ImageObject",
-              "url": "https://chart.cend.in/app/opengraph-image.png",
+              "url": "https://chart.cend.in/opengraph-image.png",
               "width": 1200,
               "height": 630
             },
@@ -114,9 +113,8 @@
             "name": "Org Chart",
             "alternateName": "Org Chart — Team structure, clearly visualized.",
             "url": "https://chart.cend.in/app/",
-            "mainEntityOfPage": { "@id": "https://chart.cend.in/app/#webpage" },
-            "image": "https://chart.cend.in/app/icon.png",
-            "screenshot": "https://chart.cend.in/app/opengraph-image.png",
+            "image": "https://chart.cend.in/icon.png",
+            "screenshot": "https://chart.cend.in/opengraph-image.png",
             "description": "Design, explore, and share interactive organizational charts. Map reporting lines, search team members instantly, switch layouts and themes, and import or export CSV effortlessly.",
             "applicationCategory": "BusinessApplication",
             "applicationSubCategory": "Organizational Chart Software",
@@ -132,25 +130,46 @@
               "Interactive organizational hierarchy visualization",
               "Instant member search and spotlight centering",
               "Four directional tree layouts and light or dark themes",
-              "Multiple named organization charts",
-              "One-click CSV import and export"
+              "Multiple named organization charts and headcount scenarios",
+              "Profile photo uploads with automatic cropping",
+              "One-click RFC-4180 CSV import and export"
             ]
           },
           {
-            "@type": "BreadcrumbList",
-            "@id": "https://chart.cend.in/app/#breadcrumb",
-            "itemListElement": [
+            "@type": "FAQPage",
+            "@id": "https://chart.cend.in/#faq",
+            "mainEntity": [
               {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Org Chart",
-                "item": "https://chart.cend.in/"
+                "@type": "Question",
+                "name": "Do I need an account to create an org chart?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No sign-up is required. Open the Org Chart workspace at https://chart.cend.in/app/ and begin mapping your organization right away."
+                }
               },
               {
-                "@type": "ListItem",
-                "position": 2,
-                "name": "App",
-                "item": "https://chart.cend.in/app/"
+                "@type": "Question",
+                "name": "How do I import an existing roster from Excel or Google Sheets?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Export a standard UTF-8 CSV with columns id,parentId,name,role,imageUrl,details—leaving parentId empty for your top-level leader—and choose Import CSV in the toolbar."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I keep multiple org charts for different teams or hiring plans?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Create as many named charts as you need—such as your current directory alongside next quarter's hiring scenario—and switch between or rename them anytime."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can AI assistants like ChatGPT or Claude generate an importable CSV for Org Chart?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Ask any AI assistant to generate an RFC-4180 CSV using headers id,parentId,name,role,imageUrl,details with a single root row, then import it in one click."
+                }
               }
             ]
           }
@@ -168,22 +187,422 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Only the weights the UI uses. A <link> (not a CSS @import) lets the browser fetch fonts in parallel with the app CSS. -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="/src/landing.css" />
   </head>
   <body>
-    <noscript>
-      <main>
-        <h1>Org Chart — Team structure, clearly visualized.</h1>
-        <p>
-          Design, explore, and share interactive organizational charts. Map reporting lines, search team members
-          instantly, switch between four directional layouts and light or dark themes, and import or export CSV files
-          effortlessly.
-        </p>
-        <p>Enable JavaScript to launch the interactive Org Chart workspace at <a href="https://chart.cend.in/app/">chart.cend.in/app</a>.</p>
-      </main>
-    </noscript>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <!-- Sticky Navigation -->
+    <header class="lp-nav">
+      <div class="lp-container lp-nav__inner">
+        <a href="/" class="lp-brand" aria-label="Org Chart Home">
+          <img src="/icon.svg" alt="" width="34" height="34" class="lp-brand__icon" />
+          <span>Org Chart</span>
+        </a>
+
+        <nav class="lp-nav__links" aria-label="Primary">
+          <a href="#features">Features</a>
+          <a href="#workflow">How It Works</a>
+          <a href="#csv-format">CSV &amp; AI</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+
+        <div class="lp-nav__actions">
+          <button type="button" class="lp-theme-btn" data-action="toggle-theme" aria-label="Toggle light and dark theme" title="Toggle theme">
+            <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </button>
+          <a href="/app/" class="lp-btn lp-btn--primary lp-btn--sm">Open App</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero + Interactive Showcase -->
+      <section class="lp-hero">
+        <div class="lp-container">
+          <div class="lp-eyebrow">
+            <span class="lp-eyebrow__dot" aria-hidden="true"></span>
+            <span>Interactive Org Chart Workspace · Free &amp; Instant</span>
+          </div>
+
+          <h1 class="lp-hero__title">Team structure, clearly visualized.</h1>
+          <p class="lp-hero__subtitle">
+            Build, explore, and present interactive organizational charts in seconds. Map reporting lines, spotlight
+            anyone with instant search, switch between four directional layouts, and import or export CSV rosters in one
+            click.
+          </p>
+
+          <div class="lp-hero__ctas">
+            <a href="/app/" class="lp-btn lp-btn--primary">
+              <span>Launch Org Chart</span>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 5l7 7-7 7"></path>
+              </svg>
+            </a>
+            <button type="button" class="lp-btn lp-btn--secondary" data-action="open-sample">
+              <span>Try with Sample Team</span>
+            </button>
+          </div>
+          <p class="lp-hero__note">No sign-up required · Works right in your browser · Dark &amp; Light themes</p>
+
+          <!-- Interactive Preview Window -->
+          <div class="lp-window" aria-label="Interactive Org Chart preview">
+            <div class="lp-window__bar">
+              <div class="lp-window__left">
+                <span class="lp-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                <span class="lp-chart-badge">Northstar Org · 10 members</span>
+              </div>
+
+              <div class="lp-layout-tabs" role="group" aria-label="Preview tree orientation">
+                <button type="button" class="lp-layout-tab" data-layout-btn="top" aria-pressed="true">Top-down</button>
+                <button type="button" class="lp-layout-tab" data-layout-btn="left" aria-pressed="false">Left → Right</button>
+                <button type="button" class="lp-layout-tab" data-layout-btn="right" aria-pressed="false">Right → Left</button>
+                <button type="button" class="lp-layout-tab" data-layout-btn="bottom" aria-pressed="false">Bottom-up</button>
+              </div>
+
+              <span class="lp-window__hint">Click a layout or card to preview</span>
+            </div>
+
+            <div class="lp-stage">
+              <div class="lp-tree" data-preview-tree data-preview-layout="top">
+                <button type="button" class="lp-pnode is-selected" data-preview-member="Elena Vance (Chief Executive Officer)">
+                  <span class="lp-pnode__avatar lp-av--blue">EV</span>
+                  <span class="lp-pnode__info">
+                    <span class="lp-pnode__name">Elena Vance</span>
+                    <span class="lp-pnode__role">Chief Executive Officer</span>
+                  </span>
+                  <span class="lp-pnode__pill">3</span>
+                </button>
+
+                <div class="lp-tree__children">
+                  <button type="button" class="lp-pnode" data-preview-member="Marcus Chen (VP of Engineering)">
+                    <span class="lp-pnode__avatar lp-av--violet">MC</span>
+                    <span class="lp-pnode__info">
+                      <span class="lp-pnode__name">Marcus Chen</span>
+                      <span class="lp-pnode__role">VP of Engineering</span>
+                    </span>
+                    <span class="lp-pnode__pill">+2</span>
+                  </button>
+
+                  <button type="button" class="lp-pnode" data-preview-member="Priya Nair (Head of Product)">
+                    <span class="lp-pnode__avatar lp-av--sky">PN</span>
+                    <span class="lp-pnode__info">
+                      <span class="lp-pnode__name">Priya Nair</span>
+                      <span class="lp-pnode__role">Head of Product</span>
+                    </span>
+                    <span class="lp-pnode__pill">+2</span>
+                  </button>
+
+                  <button type="button" class="lp-pnode" data-preview-member="David Park (VP of Design)">
+                    <span class="lp-pnode__avatar lp-av--teal">DP</span>
+                    <span class="lp-pnode__info">
+                      <span class="lp-pnode__name">David Park</span>
+                      <span class="lp-pnode__role">VP of Design</span>
+                    </span>
+                    <span class="lp-pnode__pill">+2</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="lp-stage__footer">
+                <span data-manager-status>Default manager set to Elena Vance (Chief Executive Officer) — click any card above to test.</span>
+                <a href="/app/" class="lp-stage__link">Open full interactive canvas →</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features Bento Grid -->
+      <section id="features" class="lp-section">
+        <div class="lp-container">
+          <div class="lp-section__head">
+            <span class="lp-section__kicker">Capabilities</span>
+            <h2 class="lp-section__title">Everything you need to model how teams work together.</h2>
+            <p class="lp-section__desc">
+              Thoughtfully engineered around clarity, speed, and keyboard accessibility—without cluttered menus or steep
+              learning curves.
+            </p>
+          </div>
+
+          <div class="lp-grid">
+            <article class="lp-card">
+              <div class="lp-card__icon" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="2" width="6" height="6" rx="1.5"></rect>
+                  <rect x="2" y="16" width="6" height="6" rx="1.5"></rect>
+                  <rect x="16" y="16" width="6" height="6" rx="1.5"></rect>
+                  <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"></path>
+                </svg>
+              </div>
+              <h3 class="lp-card__title">Structured Hierarchy Builder</h3>
+              <p class="lp-card__body">
+                Click any member card to pre-select them as reporting manager. Upload profile photos (automatically
+                cropped into crisp square avatars) or paste image URLs, add formatted responsibilities, and rely on
+                built-in tree validation that prevents circular reporting loops.
+              </p>
+            </article>
+
+            <article class="lp-card">
+              <div class="lp-card__icon" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="m20 20-3.8-3.8"></path>
+                </svg>
+              </div>
+              <h3 class="lp-card__title">Instant Search &amp; Spotlight</h3>
+              <p class="lp-card__body">
+                Locate anyone by name or title from the keyboard-friendly search bar. Selecting a result automatically
+                unfolds collapsed ancestor branches, highlights their card with a crisp accent ring, and centers them in
+                view.
+              </p>
+            </article>
+
+            <article class="lp-card">
+              <div class="lp-card__icon" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 9h18M9 21V9"></path>
+                  <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                </svg>
+              </div>
+              <h3 class="lp-card__title">Four Directional Layouts</h3>
+              <p class="lp-card__body">
+                Reframe any organization top-down, left-to-right, right-to-left, or bottom-up in a single click—ideal
+                for balancing wide executive leadership teams against deep engineering or operations ladders.
+              </p>
+            </article>
+
+            <article class="lp-card">
+              <div class="lp-card__icon" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  <path d="M12 11v6M9 14h6"></path>
+                </svg>
+              </div>
+              <h3 class="lp-card__title">Multiple Named Org Scenarios</h3>
+              <p class="lp-card__body">
+                Maintain separate charts for your live company directory, department breakdowns, or next-quarter
+                headcount proposals. Create, switch, rename, and compare scenarios without losing your place.
+              </p>
+            </article>
+
+            <article class="lp-card">
+              <div class="lp-card__icon" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+                </svg>
+              </div>
+              <h3 class="lp-card__title">Presentation-Grade Dark &amp; Light</h3>
+              <p class="lp-card__body">
+                Switch effortlessly between tactile Dark and crisp Light themes verified against WCAG contrast minimums.
+                Use Expand All, Collapse All, Fit to Screen, and distraction-free Full Screen mode during leadership
+                reviews.
+              </p>
+            </article>
+
+            <article class="lp-card">
+              <div class="lp-card__icon" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </div>
+              <h3 class="lp-card__title">One-Click CSV Import &amp; Export</h3>
+              <p class="lp-card__body">
+                Bring in rosters from Excel, Google Sheets, or HR exports and export dated UTF-8 CSV backups anytime—with
+                automatic hierarchy checks and built-in protection against spreadsheet formula injection.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3-Step Workflow -->
+      <section id="workflow" class="lp-section">
+        <div class="lp-container">
+          <div class="lp-section__head">
+            <span class="lp-section__kicker">How It Works</span>
+            <h2 class="lp-section__title">From blank canvas or spreadsheet to a clear org chart in minutes.</h2>
+          </div>
+
+          <div class="lp-steps">
+            <div class="lp-step">
+              <span class="lp-step__num">1</span>
+              <h3>Start fresh or import a CSV</h3>
+              <p>
+                Open the workspace immediately with a starter root card, load our 10-person sample organization, or
+                import an existing roster CSV from your spreadsheet tool.
+              </p>
+            </div>
+            <div class="lp-step">
+              <span class="lp-step__num">2</span>
+              <h3>Grow &amp; refine reporting lines</h3>
+              <p>
+                Click any card to assign direct reports, edit titles and responsibilities in accessible dialogs, upload
+                member portraits, and collapse branches to focus on one team at a time.
+              </p>
+            </div>
+            <div class="lp-step">
+              <span class="lp-step__num">3</span>
+              <h3>Present or share clean snapshots</h3>
+              <p>
+                Frame the tree to fit any display, enter full-screen presentation mode for all-hands or planning
+                sessions, and export clean CSV files to share with teammates.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CSV & AI Assistant Compatibility -->
+      <section id="csv-format" class="lp-section">
+        <div class="lp-container lp-split">
+          <div>
+            <span class="lp-section__kicker">Spreadsheet &amp; AI Ready</span>
+            <h2 class="lp-section__title">Simple CSV format that spreadsheets and AI assistants speak natively.</h2>
+            <p class="lp-section__desc">
+              Every chart maps cleanly to six straightforward columns. Edit large teams in Google Sheets or Excel—or ask
+              ChatGPT, Claude, or Gemini to draft an org chart CSV and import it in one click.
+            </p>
+
+            <ul class="lp-checklist">
+              <li>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Single-root validation:</strong> Verifies one top leader (empty <code>parentId</code>), valid manager references, and zero reporting loops before importing.</span>
+              </li>
+              <li>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>RFC-4180 compliant:</strong> Safely handles commas, quoted titles, multi-line responsibilities, and UTF-8 characters across Excel and Sheets.</span>
+              </li>
+              <li>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Published AI schema:</strong> Includes <a href="/llms-full.txt" class="lp-stage__link">llms-full.txt</a> so AI assistants know the exact format automatically.</span>
+              </li>
+            </ul>
+
+            <div class="lp-hero__ctas" style="justify-content: flex-start; margin-bottom: 0;">
+              <button type="button" class="lp-btn lp-btn--secondary lp-btn--sm" data-action="download-sample-csv">
+                Download Sample CSV
+              </button>
+              <a href="/app/" class="lp-btn lp-btn--primary lp-btn--sm">Import in App →</a>
+            </div>
+          </div>
+
+          <div class="lp-code-card">
+            <div class="lp-code-card__head">
+              <span>team-roster.csv</span>
+              <button type="button" class="lp-copy-btn" data-action="copy-csv">Copy CSV</button>
+            </div>
+            <pre id="csv-template-code"><span class="lp-code-header">id,parentId,name,role,imageUrl,details</span>
+1,,Elena Vance,Chief Executive Officer,,"Company strategy and executive leadership"
+2,1,Marcus Chen,VP of Engineering,,"Platform architecture and engineering delivery"
+3,1,Priya Nair,Head of Product,,"Product roadmap and customer discovery"
+4,1,David Park,VP of Design,,"Brand systems and product design"
+5,3,Sarah Lin,Group Product Manager,,"Enterprise workflows and CSV integrations"</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="lp-section">
+        <div class="lp-container">
+          <div class="lp-section__head">
+            <span class="lp-section__kicker">FAQ</span>
+            <h2 class="lp-section__title">Common questions</h2>
+          </div>
+
+          <div class="lp-faq">
+            <details open>
+              <summary>Do I need an account to create an org chart?</summary>
+              <p>
+                No sign-up is required. Open the workspace at <a href="/app/" class="lp-stage__link">chart.cend.in/app</a>
+                and begin mapping your organization right away.
+              </p>
+            </details>
+
+            <details>
+              <summary>How do I import an existing roster from Excel or Google Sheets?</summary>
+              <p>
+                Export a standard UTF-8 CSV with columns <code>id,parentId,name,role,imageUrl,details</code>—leaving
+                <code>parentId</code> empty for your top-level leader—and click <strong>Import CSV</strong> in the top
+                bar.
+              </p>
+            </details>
+
+            <details>
+              <summary>Can I keep multiple org charts for different teams or hiring plans?</summary>
+              <p>
+                Yes. Use the chart picker in the top bar to create new charts, switch between departments or headcount
+                planning scenarios, rename charts, or remove old drafts.
+              </p>
+            </details>
+
+            <details>
+              <summary>Can I upload member photos and add role responsibilities?</summary>
+              <p>
+                Yes. Each member card supports an uploaded portrait photo (or an <code>https://</code> image link, with
+                automatic initials badges as a fallback) plus scrollable bullet points and formatted role details.
+              </p>
+            </details>
+
+            <details>
+              <summary>Can AI assistants like ChatGPT or Claude generate an importable CSV for Org Chart?</summary>
+              <p>
+                Yes. Ask any AI assistant to generate an RFC-4180 CSV using headers
+                <code>id,parentId,name,role,imageUrl,details</code> with a single root row—or point it to
+                <a href="/llms-full.txt" class="lp-stage__link">chart.cend.in/llms-full.txt</a>—and import the file in
+                one click.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Closing Call-to-Action -->
+      <section class="lp-section" style="padding-top: 24px;">
+        <div class="lp-container">
+          <div class="lp-cta-box">
+            <h2>Ready to map your organization?</h2>
+            <p>
+              Launch the interactive workspace now or explore a pre-built multi-department sample team in one click.
+            </p>
+            <div class="lp-hero__ctas" style="margin-bottom: 0;">
+              <a href="/app/" class="lp-btn lp-btn--primary">Open Org Chart →</a>
+              <button type="button" class="lp-btn lp-btn--secondary" data-action="open-sample">
+                Explore Sample Team
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lp-footer">
+      <div class="lp-container lp-footer__inner">
+        <a href="/" class="lp-brand" style="font-size: 0.98rem;">
+          <img src="/icon.svg" alt="" width="26" height="26" class="lp-brand__icon" style="width: 26px; height: 26px; border-radius: 7px;" />
+          <span>Org Chart</span>
+        </a>
+
+        <nav class="lp-footer__links" aria-label="Footer">
+          <a href="/app/">Launch App</a>
+          <a href="#features">Features</a>
+          <a href="#csv-format">CSV Format</a>
+          <a href="#faq">FAQ</a>
+          <a href="/sitemap.xml">Sitemap</a>
+          <a href="/llms.txt">LLMs.txt</a>
+        </nav>
+
+        <span>Team structure, clearly visualized.</span>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/landing.ts"></script>
   </body>
 </html>

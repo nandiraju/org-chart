@@ -44,9 +44,12 @@ describe('TopBar', () => {
     expect(within(banner).getByRole('textbox', { name: 'Search slot' })).toBeInTheDocument();
   });
 
-  it('shows the app icon next to the heading', () => {
+  it('shows the app icon next to the heading and links back to the landing page', () => {
     setup();
-    const icon = screen.getByRole('banner').querySelector('img.brand__mark');
+    const banner = screen.getByRole('banner');
+    const link = within(banner).getByRole('link', { name: 'Org Chart home' });
+    expect(link).toHaveAttribute('href', '/');
+    const icon = link.querySelector('img.brand__mark');
     expect(icon?.getAttribute('src')).toMatch(/\/icon\.svg$/);
   });
 

@@ -17,7 +17,7 @@ export function renderExpandButton(layout: Layout, expanded: boolean, count: num
   const rotation = CHEVRON_ROTATION[layout][expanded ? 'expanded' : 'collapsed'];
   const label = `${expanded ? 'Collapse' : 'Expand'} ${count} direct report${count === 1 ? '' : 's'}`;
   return `<div class="org-expand-btn" title="${label}" aria-label="${label}" data-expanded="${expanded}">
-    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate(${rotation}deg)" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" transform="rotate(${rotation} 12 12)"/></svg>
     <span>${Number.isFinite(count) ? count : 0}</span>
   </div>`;
 }

@@ -58,6 +58,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-# Sitemaps (domain root + /app/ workspace)
 Sitemap: https://chart.cend.in/sitemap.xml
-Sitemap: https://chart.cend.in/app/sitemap.xml

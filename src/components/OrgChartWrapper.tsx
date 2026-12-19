@@ -66,6 +66,8 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
   const chartDataRef = useRef<ChartDatum[]>([]);
   const renderedLayoutRef = useRef<Layout | null>(null);
   const renderedChartIdRef = useRef<string | null>(null);
+  /** A newly loaded chart still waiting for its default view (the container may have no size yet). */
+  const needsFrameRef = useRef(false);
   const callbacksRef = useRef({ onNodeClick, onEdit, onDelete });
 
   // Keep the latest callbacks without re-initialising the chart when their identity changes.
@@ -182,6 +184,10 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
         const svg = container.querySelector('svg.svg-chart-container');
         svg?.setAttribute('width', String(rect.width));
         svg?.setAttribute('height', String(rect.height));
+        if (needsFrameRef.current && chartDataRef.current.length) {
+          needsFrameRef.current = false;
+          frameChart(current);
+        }
       });
     });
     observer.observe(container);
@@ -199,6 +205,7 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
       chartDataRef.current = [];
       renderedLayoutRef.current = null;
       renderedChartIdRef.current = null;
+      needsFrameRef.current = false;
     };
   }, []);
 
@@ -264,13 +271,16 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
         })
         .render();
 
-      if (chartChanged || renderedLayoutRef.current === null) {
-        // Newly loaded (app start or chart switch). A switched chart would otherwise inherit the previous pan/zoom.
-        frameChart(chart);
-      } else if (renderedLayoutRef.current !== layout) {
-        chart.fit();
-      }
+      // Newly loaded (app start or chart switch). A switched chart would otherwise inherit the previous pan/zoom.
+      if (chartChanged || renderedLayoutRef.current === null) needsFrameRef.current = true;
+      else if (!needsFrameRef.current && renderedLayoutRef.current !== layout) chart.fit();
       renderedLayoutRef.current = layout;
+      // WebKit can run the app before the stylesheet applies, leaving the container 0px high. Fitting then
+      // scales the chart to zero, so wait for the ResizeObserver to report a real size.
+      if (needsFrameRef.current && rect.width > 0 && rect.height > 0) {
+        needsFrameRef.current = false;
+        frameChart(chart);
+      }
     } catch (error) {
       console.error('Error rendering Org Chart:', error);
     }

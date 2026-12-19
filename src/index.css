@@ -1,11 +1,13 @@
 :root {
   color-scheme: dark;
-  /* Neutral charcoal with a faint violet glow above and blue glow below; raised grey controls. */
+  /* Neutral charcoal with soft colour glows for the glass cards to sit on; raised grey controls. */
   --bg-primary: #1c1c1c;
   --bg-secondary: #212121;
   --bg-gradient:
-    radial-gradient(70% 55% at 50% -5%, rgba(139, 108, 196, 0.16), transparent 70%),
-    radial-gradient(60% 45% at 50% 105%, rgba(82, 104, 196, 0.13), transparent 70%),
+    radial-gradient(45% 55% at 12% 18%, rgba(139, 92, 246, 0.28), transparent 70%),
+    radial-gradient(40% 50% at 88% 22%, rgba(236, 72, 153, 0.2), transparent 70%),
+    radial-gradient(55% 60% at 74% 92%, rgba(59, 130, 246, 0.28), transparent 70%),
+    radial-gradient(40% 45% at 18% 90%, rgba(20, 184, 166, 0.18), transparent 70%),
     #1c1c1c;
   --accent: #a99bf0;
   --accent-hover: #9585e6;
@@ -20,14 +22,17 @@
   --raised-bg: linear-gradient(180deg, #3b3b3b 0%, #2f2f2f 100%);
   --raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 2px 6px rgba(0, 0, 0, 0.35);
 
-  --node-bg: #262626;
-  --node-border: #3e3e3e;
+  /* Glass cards. No backdrop-filter: WebKit paints a filtered card at the wrong place inside foreignObject. */
+  --node-bg: rgba(34, 34, 42, 0.52);
+  --node-sheen: linear-gradient(150deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.06));
+  --node-border: rgba(255, 255, 255, 0.2);
+  --node-details-color: #c2c2cc;
   --node-role-color: #b9aef5;
   --node-accent: #a99bf0;
-  --node-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 30px rgba(0, 0, 0, 0.4);
+  --node-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 
   /* Chart SVG elements */
-  --link-color: #6e6e74;
+  --link-color: #8e8e99;
   --link-highlight: #a99bf0;
   --expand-btn-bg: #303030;
   --expand-btn-border: #4c4c4c;
@@ -47,7 +52,12 @@
   color-scheme: light;
   --bg-primary: #f1f5f9;
   --bg-secondary: #ffffff;
-  --bg-gradient: #f1f5f9;
+  --bg-gradient:
+    radial-gradient(45% 55% at 12% 18%, rgba(129, 140, 248, 0.34), transparent 70%),
+    radial-gradient(40% 50% at 88% 22%, rgba(244, 114, 182, 0.26), transparent 70%),
+    radial-gradient(55% 60% at 74% 92%, rgba(56, 189, 248, 0.3), transparent 70%),
+    radial-gradient(40% 45% at 18% 90%, rgba(45, 212, 191, 0.22), transparent 70%),
+    #eef2f7;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
   --text-primary: #0f172a;
@@ -59,11 +69,13 @@
   --btn-primary-shadow: 0 4px 14px 0 rgba(37, 99, 235, 0.25);
   --btn-primary-hover-shadow: 0 6px 20px 0 rgba(37, 99, 235, 0.35);
 
-  --node-bg: #ffffff;
-  --node-border: #cbd5e1;
+  --node-bg: rgba(255, 255, 255, 0.5);
+  --node-sheen: linear-gradient(150deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.1) 45%, rgba(255, 255, 255, 0.4));
+  --node-border: rgba(100, 116, 139, 0.36);
+  --node-details-color: #475569;
   --node-role-color: #1d4ed8;
   --node-accent: #2563eb;
-  --node-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  --node-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -2px 0 rgba(15, 23, 42, 0.05);
 
   --link-color: #64748b;
   --link-highlight: #2563eb;
@@ -191,6 +203,20 @@ h3 {
   align-items: center;
   gap: 0.6rem;
   margin-right: 0.4rem;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.brand:hover {
+  opacity: 0.88;
+}
+
+.brand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
 .brand__mark {
@@ -1019,9 +1045,9 @@ input[type="search"]::-webkit-search-cancel-button {
 /* ---------- Chart node (rendered inside SVG foreignObject) ---------- */
 .org-node {
   font-family: "Poppins", sans-serif;
-  background: var(--node-bg);
+  background: var(--node-sheen), var(--node-bg);
   border: 1px solid var(--node-border);
-  border-radius: 12px;
+  border-radius: 16px;
   color: var(--text-primary);
   overflow: visible;
   display: flex;
@@ -1035,7 +1061,7 @@ input[type="search"]::-webkit-search-cancel-button {
 
 .org-node--highlighted {
   border: 2px solid var(--node-accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--node-accent) 35%, transparent), var(--node-shadow);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--node-accent) 35%, transparent), var(--node-shadow);
 }
 
 .org-node__actions {
@@ -1112,7 +1138,7 @@ input[type="search"]::-webkit-search-cancel-button {
 
 .org-node__details {
   font-size: 11px;
-  color: var(--text-secondary);
+  color: var(--node-details-color);
   width: 100%;
   text-align: left;
   margin-top: 4px;
@@ -1122,6 +1148,11 @@ input[type="search"]::-webkit-search-cancel-button {
   overflow-y: auto;
   box-sizing: border-box;
   overflow-wrap: anywhere;
+}
+
+/* The global dark scrollbar track would paint a strip down every card. */
+.org-node__details::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .org-node__details img {

@@ -162,7 +162,7 @@ describe('renderExpandButton', () => {
   });
 
   it('points the chevron according to layout and state', () => {
-    const rot = (l: 'top' | 'left' | 'right' | 'bottom', e: boolean) => renderExpandButton(l, e, 2).match(/rotate\((-?\d+)deg\)/)![1];
+    const rot = (l: 'top' | 'left' | 'right' | 'bottom', e: boolean) => renderExpandButton(l, e, 2).match(/transform="rotate\((-?\d+) 12 12\)"/)![1];
     expect([rot('top', false), rot('top', true)]).toEqual(['0', '180']);
     expect([rot('bottom', false), rot('bottom', true)]).toEqual(['180', '0']);
     expect([rot('left', false), rot('left', true)]).toEqual(['-90', '90']);

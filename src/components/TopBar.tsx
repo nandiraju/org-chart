@@ -89,11 +89,11 @@ export function TopBar(props: TopBarProps) {
   return (
     <header className="topbar">
       <div className="topbar__start">
-        <div className="brand">
+        <a href={import.meta.env.BASE_URL} className="brand" aria-label="Org Chart home" title="Back to home">
           {/* Decorative: the heading beside it already names the app. */}
           <img className="brand__mark" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={34} height={34} />
           <h1 className="brand__name">Org Chart</h1>
-        </div>
+        </a>
 
         <div className="chart-picker">
           <label htmlFor="chart-select" className="visually-hidden">

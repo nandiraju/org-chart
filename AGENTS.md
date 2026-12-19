@@ -4,7 +4,9 @@ This is the project's working memory for AI agents. **Read it before you change 
 
 ## What this is
 - An interactive org chart editor: React 19 SPA, client-side only, no backend.
-- Deployed at `https://chart.cend.in/app/` under the base path `/app/` (with the marketing landing page at `https://chart.cend.in/`).
+- Multi-page Vite build (`appType: 'mpa'`):
+  - Marketing landing page at `/` (`index.html` + `src/landing.css` + `src/landing.ts`, deployed at `https://chart.cend.in/`).
+  - Interactive org chart editor at `/app/` (`app/index.html` + `src/main.tsx`, deployed at `https://chart.cend.in/app/`).
 - Renders the tree with the open-source **d3-org-chart** library.
 - Users can:
   - Add, edit and delete members (deleting cascades to their reports).
@@ -31,7 +33,7 @@ This is the project's working memory for AI agents. **Read it before you change 
 
 ## Commands
 ```bash
-npm run dev        # http://localhost:5173/app/
+npm run dev        # http://localhost:5173/ (landing) and http://localhost:5173/app/ (app)
 npm run build      # tsc -b && vite build
 npm run typecheck  # tsc -b
 npm run lint       # eslint .
@@ -43,11 +45,15 @@ npm run test:all   # typecheck + lint + vitest + e2e. Run this before calling wo
 
 ## Layout
 ```
+index.html                 # Marketing landing page at / (hero, interactive layout preview, features, CSV schema, FAQ)
+app/index.html             # Interactive SPA shell at /app/
 src/
   App.tsx                  # App shell: grid of <TopBar> + chart area (no sidebar), dialogs, all state
   App.test.tsx             # Integration tests (real d3 render in jsdom)
-  main.tsx
-  indexHtml.test.ts        # Checks the inline pre-paint theme script, Google Fonts <link>, SEO metadata, JSON-LD, and manifest
+  main.tsx                 # React entry point for /app/
+  landing.ts               # Progressive enhancement for / (theme sync, layout preview, sample-team launcher, CSV copy/download)
+  landing.css              # Dark & light theme styles for the / landing page
+  indexHtml.test.ts        # Checks pre-paint theme scripts, Google Fonts, SEO metadata, JSON-LD, manifest, sitemap, and llms.txt across / and /app/
   types.ts                 # Member, SavedChart, Layout ('top'|'left'|'bottom'|'right'), Theme ('dark'|'light')
   index.css                # Design tokens + all styles. Dark theme = :root, light theme = [data-theme="light"]
   d3-org-chart.d.ts        # Hand-written typings for the chart library's fluent API
@@ -111,7 +117,8 @@ actual.csv                 # Sample real-world data used by the e2e tests
   | Card border | 1.3 |
 
   Any color change must keep these tests passing.
-- Nodes use solid backgrounds. Don't add `backdrop-filter` or transparency, because it hurts readability over the links.
+- Cards are glass: a translucent `--node-bg` plus a `--node-sheen` gradient over the colour glows in `--bg-gradient`. The contrast e2e test checks text against every glow.
+  - **Never put `backdrop-filter` on a card.** WebKit paints it at the SVG's top left, away from its links. A blur over the smooth canvas would not be visible anyway.
 
 ## Top navigation bar
 - The bar is glass (45% opaque + `backdrop-filter`). The chart SVG is `overflow: visible`, so panned cards show through behind it; the chart area itself still starts below the bar, so fit never hides anything. Keep `.app-container` on `overflow: clip`.
@@ -140,6 +147,10 @@ actual.csv                 # Sample real-world data used by the e2e tests
 - `_expanded` means "this card is visible" when the library rebuilds the tree, but its collapse button also clears it on the collapsed card. Call `syncExpandedFlags` before anything that rebuilds (data/layout change, highlight), or collapsed cards vanish.
 - d3-zoom claims all wheel events. The wrapper stops them over scrollable `.org-node__details` so details can scroll.
 - A newly loaded chart (app start or chart switch) is framed by `frameChart`: fit to the view, capped at 100% zoom. The "Fit to screen" button may still enlarge.
+  - Never fit a 0px container: the zoom becomes `scale(0)` and the chart is invisible. WebKit can run the app before the stylesheet applies, so the frame waits for the `ResizeObserver` (`needsFrameRef`).
+- Safari paints card HTML (inside `foreignObject`) badly:
+  - No CSS `transform` on anything in a card (the chevron was lost). Use the SVG `transform` attribute.
+  - No paint outside the card's box (outer `box-shadow` leaves smears while panning). Use `inset` shadows.
 - `OrgChartWrapper` takes a `chartId` prop. When it changes, the wrapper clears the chart (`data([]).render()`), drops all per-node state and calls `frameChart`.
   - Why: when every node leaves at once, d3's exit animation reads the old root's missing parent and logs `translate(NaN,NaN)` (one console error per node); same ids across charts would also inherit collapsed state; and the new chart would keep the old pan/zoom (it can look tiny or off-screen).
   - Pass something that identifies the chart, not the data.

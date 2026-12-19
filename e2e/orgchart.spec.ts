@@ -59,26 +59,51 @@ test('has a proper document title and renders the default chart', async ({ page 
 
 test('serves icons, social preview cards, manifest, robots.txt, sitemap.xml, and llms.txt files', async ({ request }) => {
   for (const asset of [
-    'favicon.ico',
-    'icon.svg',
-    'icon.png',
-    'apple-icon.png',
-    'icon-192.png',
-    'icon-512.png',
-    'icon-512-maskable.png',
-    'opengraph-image.png',
-    'opengraph-image.alt.txt',
-    'twitter-image.png',
-    'twitter-image.alt.txt',
-    'manifest.webmanifest',
-    'robots.txt',
-    'sitemap.xml',
-    'llms.txt',
-    'llms-full.txt',
+    '/favicon.ico',
+    '/icon.svg',
+    '/icon.png',
+    '/apple-icon.png',
+    '/icon-192.png',
+    '/icon-512.png',
+    '/icon-512-maskable.png',
+    '/opengraph-image.png',
+    '/opengraph-image.alt.txt',
+    '/twitter-image.png',
+    '/twitter-image.alt.txt',
+    '/manifest.webmanifest',
+    '/robots.txt',
+    '/sitemap.xml',
+    '/llms.txt',
+    '/llms-full.txt',
   ]) {
     const res = await request.get(asset);
     expect(res.status(), `${asset} should return HTTP 200`).toBe(200);
   }
+});
+
+test('landing page at / previews layouts, syncs theme, and launches the sample team in /app/', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Team structure, clearly visualized.' })).toBeVisible();
+
+  // Interactive preview controls on the landing page
+  const previewTree = page.locator('[data-preview-tree]');
+  await expect(previewTree).toHaveAttribute('data-preview-layout', 'top');
+  await page.getByRole('button', { name: 'Left → Right' }).click();
+  await expect(previewTree).toHaveAttribute('data-preview-layout', 'left');
+
+  await page.getByRole('button', { name: /Priya Nair/ }).click();
+  await expect(page.locator('[data-manager-status]')).toContainText('Priya Nair (Head of Product)');
+
+  // Toggle to light theme on landing page and verify it carries into /app/
+  await page.getByRole('button', { name: 'Toggle light and dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  // Launch the pre-built sample organization into /app/
+  await page.getByRole('button', { name: 'Try with Sample Team' }).click();
+  await expect(page).toHaveURL(/\/app\/$/);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page).toHaveTitle('Northstar Org (Sample) — Org Chart');
+  await expect(nodes(page)).toHaveCount(10);
 });
 
 test('imports the sample CSV and draws every member as a connected tree', async ({ page }) => {
@@ -385,10 +410,14 @@ test('the toolbar is see-through glass with the chart passing underneath', async
   expect(hit).toBe(true);
 });
 
-test('the app icon loads in the top left', async ({ page }) => {
-  const icon = page.getByRole('banner').locator('img.brand__mark');
+test('the app icon loads in the top left and clicking it returns to the landing page', async ({ page }) => {
+  const link = page.getByRole('banner').getByRole('link', { name: 'Org Chart home' });
+  const icon = link.locator('img.brand__mark');
   await expect.poll(() => icon.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   expect((await icon.boundingBox())!.x).toBeLessThan(40);
+  await link.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Team structure, clearly visualized.' })).toBeVisible();
 });
 
 test('toolbar never overflows at common desktop and tablet widths', async ({ page }) => {
@@ -437,6 +466,13 @@ function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** Flattens a CSS rgb/rgba colour onto an opaque one. */
+function over(top: string, bottom: string): string {
+  const [r, g, b, a = 1] = top.match(/[\d.]+/g)!.map(Number);
+  const under = bottom.match(/[\d.]+/g)!.map(Number);
+  return `rgb(${[r, g, b].map((v, i) => Math.round(v * a + under[i] * (1 - a))).join(', ')})`;
+}
+
 for (const theme of ['Dark', 'Light'] as const) {
   test(`${theme} theme: chart text, links and expand buttons are clearly visible`, async ({ page }) => {
     await importSample(page);
@@ -451,7 +487,9 @@ for (const theme of ['Dark', 'Light'] as const) {
       const link = document.querySelector('path.link');
       return {
         page: css(document.querySelector('.org-chart-container'), 'background-color'),
+        glows: css(document.querySelector('.org-chart-container'), 'background-image'),
         nodeBg: css(nodeEl, 'background-color'),
+        sheen: css(nodeEl, 'background-image'),
         name: css(nodeEl?.querySelector('.org-node__name') ?? null, 'color'),
         role: css(nodeEl?.querySelector('.org-node__role') ?? null, 'color'),
         details: css(nodeEl?.querySelector('.org-node__details') ?? null, 'color'),
@@ -462,12 +500,22 @@ for (const theme of ['Dark', 'Light'] as const) {
       };
     });
 
-    expect(contrast(colors.name, colors.nodeBg), 'name text').toBeGreaterThanOrEqual(7);
-    expect(contrast(colors.role, colors.nodeBg), 'role text').toBeGreaterThanOrEqual(4.5);
-    expect(contrast(colors.details, colors.nodeBg), 'details text').toBeGreaterThanOrEqual(4.5);
+    // Cards are translucent and the canvas has colour glows: check the plain canvas and the centre of every glow,
+    // with each stop of the card's sheen on top.
+    const rgbaIn = (value: string) => value.match(/rgba?\([^)]*\)/g) ?? [];
+    const canvases = [colors.page, ...rgbaIn(colors.glows).filter(c => !/, 0\)$/.test(c)).map(c => over(c, colors.page))];
+    expect(canvases.length, 'canvas glows').toBeGreaterThan(1);
+    for (const canvas of canvases) {
+      const glass = over(colors.nodeBg, canvas);
+      for (const card of rgbaIn(colors.sheen).map(stop => over(stop, glass))) {
+        expect(contrast(colors.name, card), 'name text').toBeGreaterThanOrEqual(7);
+        expect(contrast(colors.role, card), 'role text').toBeGreaterThanOrEqual(4.5);
+        expect(contrast(colors.details, card), 'details text').toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(colors.link, canvas), 'connector lines (WCAG 1.4.11 non-text)').toBeGreaterThanOrEqual(3);
+      expect(contrast(over(colors.border, canvas), canvas), 'node border vs canvas').toBeGreaterThanOrEqual(1.3);
+    }
     expect(contrast(colors.btnText, colors.btnBg), 'expand button text').toBeGreaterThanOrEqual(4.5);
-    expect(contrast(colors.link, colors.page), 'connector lines (WCAG 1.4.11 non-text)').toBeGreaterThanOrEqual(3);
-    expect(contrast(colors.border, colors.page), 'node border vs canvas').toBeGreaterThanOrEqual(1.3);
     await expect(chart(page).locator('.org-expand-btn').first()).toBeVisible();
   });
 }

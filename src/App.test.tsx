@@ -427,6 +427,8 @@ describe('App', () => {
     it('frames the newly shown chart instead of keeping the previous pan and zoom', async () => {
       const user = userEvent.setup();
       seedTwoCharts();
+      // jsdom has no layout: give the chart container a size so it can be framed.
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1440, 800));
       const fit = vi.spyOn(OrgChart.prototype, 'fit');
       render(<App />);
       await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
@@ -532,6 +534,43 @@ describe('App', () => {
       act(() => notify([{ contentRect: { width: 0, height: 0 } } as ResizeObserverEntry], {} as ResizeObserver));
       await new Promise(resolve => setTimeout(resolve, 50));
       expect(chart().querySelector('svg.svg-chart-container')).toHaveAttribute('width', '640');
+    } finally {
+      vi.stubGlobal('ResizeObserver', original);
+    }
+  });
+
+  it('waits for the container to have a size before framing a newly loaded chart', async () => {
+    const original = globalThis.ResizeObserver;
+    let notify: ResizeObserverCallback = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          notify = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      seed(team);
+      // jsdom containers are 0x0, like WebKit running the app before the stylesheet applies.
+      const fit = vi.spyOn(OrgChart.prototype, 'fit');
+      render(<App />);
+      await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
+      expect(fit).not.toHaveBeenCalled();
+
+      const resize = () =>
+        act(() => notify([{ contentRect: { width: 640, height: 480 } } as ResizeObserverEntry], {} as ResizeObserver));
+      resize();
+      await waitFor(() => expect(fit).toHaveBeenCalledWith(expect.objectContaining({ animate: false })));
+      await new Promise(r => setTimeout(r, 50));
+      fit.mockClear();
+
+      resize(); // later resizes must not undo the user's pan and zoom
+      await new Promise(r => setTimeout(r, 50));
+      expect(fit).not.toHaveBeenCalled();
     } finally {
       vi.stubGlobal('ResizeObserver', original);
     }
