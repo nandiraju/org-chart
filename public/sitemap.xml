@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://chart.cend.in/app/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://chart.cend.in/app/opengraph-image.png</image:loc>
+      <image:title>Org Chart — Team structure, clearly visualized.</image:title>
+      <image:caption>Interactive organizational hierarchy chart workspace with instant member search and flexible layouts.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://chart.cend.in/app/icon.png</image:loc>
+      <image:title>Org Chart App Icon</image:title>
+      <image:caption>Org Chart brand icon featuring a frosted pearl-glass hierarchy tree.</image:caption>
+    </image:image>
+  </url>
+</urlset>

@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemberForm, type MemberDraft } from './MemberForm';
 import type { Member } from '../types';
+import * as image from '../lib/image';
 
 const people: Member[] = [
   { id: '1', parentId: '', name: 'Ada', role: 'CEO' },
@@ -115,5 +116,45 @@ describe('MemberForm', () => {
     expect(screen.getByLabelText('Role / Position')).toHaveAttribute('maxLength', '120');
     expect(screen.getByLabelText(/image url/i)).toHaveAttribute('maxLength', '2048');
     expect(screen.getByLabelText(/responsibilities/i)).toHaveAttribute('maxLength', '5000');
+  });
+});
+
+describe('MemberForm image upload', () => {
+  const file = new File(['x'], 'me.png', { type: 'image/png' });
+  const filled: MemberDraft = { ...empty, name: 'N', role: 'R' };
+
+  it('uses the uploaded picture instead of a URL, and can remove it', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(image, 'fileToAvatar').mockResolvedValue('data:image/jpeg;base64,abc');
+    const { onSubmit } = renderForm({ initial: { ...filled, imageUrl: 'https://x.test/a.png' } });
+
+    await user.upload(screen.getByLabelText('Upload image'), file);
+    expect(screen.getByAltText('Uploaded image preview')).toHaveAttribute('src', 'data:image/jpeg;base64,abc');
+    expect(screen.getByLabelText(/image url/i)).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: /add to chart/i }));
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ imageUrl: 'data:image/jpeg;base64,abc' }));
+
+    await user.click(screen.getByRole('button', { name: 'Remove image' }));
+    expect(screen.queryByAltText('Uploaded image preview')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /add to chart/i }));
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ imageUrl: '' }));
+  });
+
+  it('blocks submitting while the picture is still being processed', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(image, 'fileToAvatar').mockReturnValue(new Promise(() => {}));
+    const { onSubmit } = renderForm({ initial: filled });
+    await user.upload(screen.getByLabelText(/upload image|processing/i), file);
+    expect(screen.getByRole('button', { name: /add to chart/i })).toBeDisabled();
+    await user.type(screen.getByLabelText('Full Name'), '{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('shows why a picture was rejected', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(image, 'fileToAvatar').mockRejectedValue(new Error('That image could not be read.'));
+    renderForm();
+    await user.upload(screen.getByLabelText('Upload image'), file);
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be read');
   });
 });

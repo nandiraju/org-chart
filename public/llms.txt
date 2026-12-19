@@ -1,0 +1,19 @@
+# Org Chart
+
+> Team structure, clearly visualized. Design, explore, and share interactive organizational charts with instant member search, flexible directional layouts, light and dark themes, and effortless CSV import and export.
+
+Org Chart is a fast, modern web application for founders, team leads, people operations, and managers to map reporting lines and visualize how teams fit together. Create multiple named charts, spotlight any person in seconds, and import or export standard CSV rosters in one click.
+
+## Key Links
+
+- [Org Chart Overview](https://chart.cend.in/): Product overview and landing page.
+- [Launch Org Chart App](https://chart.cend.in/app/): Interactive organizational chart editor and viewer.
+- [Full Product & CSV Guide](https://chart.cend.in/app/llms-full.txt): Detailed feature reference and CSV schema for generating compatible org charts.
+
+## Core Capabilities
+
+- **Interactive Hierarchy Builder**: Add, edit, and reorganize members with clear reporting lines, role titles, profile photos, and formatted responsibilities.
+- **Multiple Named Charts**: Maintain separate charts for different departments, companies, or headcount planning scenarios and rename or switch between them effortlessly.
+- **Instant Member Search**: Find anyone by name or role and automatically expand, highlight, and center their card in the hierarchy.
+- **Flexible Layouts & Themes**: View any organization top-down, left-to-right, right-to-left, or bottom-up in crisp Dark or Light themes, plus distraction-free full-screen presentation mode.
+- **One-Click CSV Import & Export**: Bring in existing team rosters from spreadsheets or export clean RFC-4180 CSV snapshots to share or archive.

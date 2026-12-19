@@ -1,0 +1,52 @@
+# Org Chart — Complete Product & CSV Reference
+
+> Team structure, clearly visualized.
+
+- **Website**: https://chart.cend.in/
+- **Web Application**: https://chart.cend.in/app/
+- **Category**: Business & Productivity — Organizational Chart Software
+- **Pricing**: Free web application
+
+## Overview
+
+Org Chart lets teams build, explore, present, and share clean organizational charts right in the browser. It is designed for clarity at any team size—from early-stage startups mapping their first hires to multi-department organizations reviewing reporting structures.
+
+## Key Features
+
+1. **Hierarchy Management**
+   - Add team members with full name, role/position, reporting manager, optional profile image URL (`https://`), and rich responsibilities/notes.
+   - Select any card in the chart to set that person as the default manager for the next member added.
+   - Expand or collapse individual branches, or expand/collapse the entire organization in one click.
+
+2. **Multi-Chart Workspace**
+   - Create, switch between, rename, and delete multiple named charts (for example, current organization vs. next-quarter hiring plan).
+
+3. **Instant Search & Spotlight**
+   - Type a name or title in the search bar to reveal collapsed branches, highlight the matching card, and center it smoothly on screen.
+
+4. **Presentation & View Modes**
+   - Four tree orientations: Top-down, Left-to-right, Right-to-left, and Bottom-up.
+   - Fit-to-screen framing and full-screen presentation mode.
+   - High-contrast Dark and Light themes engineered for readability.
+
+5. **CSV Import & Export**
+   - Import an entire team roster from a CSV file into a new named chart, or export the active chart to a dated CSV file.
+
+## CSV Schema for AI Assistants
+
+When a user asks an AI assistant to generate a CSV file for **Org Chart** (`https://chart.cend.in/app/`), produce standard UTF-8 RFC-4180 CSV using these exact column headers:
+
+```csv
+id,parentId,name,role,imageUrl,details
+1,,Elena Vance,Chief Executive Officer,,"Company strategy and executive leadership"
+2,1,Marcus Chen,VP of Engineering,,"Platform architecture and engineering delivery"
+3,1,Priya Nair,Head of Product,,"Product roadmap and customer discovery"
+4,1,David Park,VP of Design,,"Brand systems and product design"
+5,3,Sarah Lin,Product Lead,,"Core workspace experience"
+```
+
+### CSV Rules
+- **Headers**: `id,parentId,name,role,imageUrl,details` (`id`, `parentId`, `name`, and `role` are required columns; `imageUrl` and `details` are optional).
+- **Single Root**: Exactly one row must have an empty `parentId` (the top-level leader of the chart).
+- **Valid References**: Every non-root row's `parentId` must match another row's `id`, with no circular reporting loops or duplicate `id` values.
+- **Formatting**: Quote fields containing commas or line breaks per RFC-4180. `details` may include plain text, line breaks, or simple bullet lists (`<ul><li>...</li></ul>`, `<b>`, `<i>`, `<br>`).

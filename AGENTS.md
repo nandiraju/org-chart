@@ -4,11 +4,11 @@ This is the project's working memory for AI agents. **Read it before you change 
 
 ## What this is
 - An interactive org chart editor: React 19 SPA, client-side only, no backend.
-- Deployed to GitHub Pages under the base path `/org-chart/`.
+- Deployed at `https://chart.cend.in/app/` under the base path `/app/` (with the marketing landing page at `https://chart.cend.in/`).
 - Renders the tree with the open-source **d3-org-chart** library.
 - Users can:
   - Add, edit and delete members (deleting cascades to their reports).
-  - Keep several named charts.
+  - Keep several named charts and rename them.
   - Search, with the match revealed, highlighted and centered.
   - Switch between 4 layouts and 2 themes.
   - Import and export CSV.
@@ -31,7 +31,7 @@ This is the project's working memory for AI agents. **Read it before you change 
 
 ## Commands
 ```bash
-npm run dev        # http://localhost:5173/org-chart/
+npm run dev        # http://localhost:5173/app/
 npm run build      # tsc -b && vite build
 npm run typecheck  # tsc -b
 npm run lint       # eslint .
@@ -47,7 +47,7 @@ src/
   App.tsx                  # App shell: grid of <TopBar> + chart area (no sidebar), dialogs, all state
   App.test.tsx             # Integration tests (real d3 render in jsdom)
   main.tsx
-  indexHtml.test.ts        # Checks the inline pre-paint theme script and the Google Fonts <link> in /index.html
+  indexHtml.test.ts        # Checks the inline pre-paint theme script, Google Fonts <link>, SEO metadata, JSON-LD, and manifest
   types.ts                 # Member, SavedChart, Layout ('top'|'left'|'bottom'|'right'), Theme ('dark'|'light')
   index.css                # Design tokens + all styles. Dark theme = :root, light theme = [data-theme="light"]
   d3-org-chart.d.ts        # Hand-written typings for the chart library's fluent API
@@ -64,13 +64,17 @@ src/
     csv.ts                 # RFC-4180 parse, export, exportFilename (local date); headers: id,parentId,name,role,imageUrl,details
     html.ts                # escapeHtml, renderDetails (DOMPurify), safeImageUrl, initials avatar fallback; memoizeBounded caches the pure, per-render helpers
     nodeTemplate.ts        # Node HTML (300x250), renderExpandButton, placeholderBullets
-    storage.ts             # localStorage keys, tolerant load (corrupt JSON gets backed up), saveCharts / saveCurrentChartId (separate writes), theme/layout persistence
+    seo.ts                 # Flagship document title and "%s — Org Chart" title template
+    image.ts               # fileToAvatar: crops and shrinks an upload to a small JPEG data URL
+  storage.ts             # localStorage keys, tolerant load (corrupt JSON gets backed up), saveCharts / saveCurrentChartId (separate writes), theme/layout persistence
+public/                    # Brand icons, 1200x630 social cards + alt text, manifest.webmanifest, robots.txt, sitemap.xml, llms.txt, llms-full.txt, _headers (canonical: https://chart.cend.in/app/)
 e2e/orgchart.spec.ts       # Playwright suite: uses actual.csv (48 members), plus contrast checks per theme
 actual.csv                 # Sample real-world data used by the e2e tests
 ```
 
 ## Data model and persistence
 - `Member { id, parentId ('' for root), name, role, imageUrl?, details? }`. The tree must have exactly **one root**.
+- `imageUrl` is an http(s) URL or, for uploads, a `data:image/jpeg` thumbnail made by `lib/image.ts` (128px square). Never store an original file: localStorage is about 5 MB in total.
 - localStorage keys (in `storage.ts`):
   - `org_viz_charts_v2`: the saved charts.
   - `org_viz_current_id`: which chart is open.
@@ -87,6 +91,7 @@ actual.csv                 # Sample real-world data used by the e2e tests
 
 ## Theming rules
 - There are exactly two themes: **Dark** (`:root`) and **Light** (`[data-theme="light"]` on `<html>`). Don't add a third without being asked.
+- Dark is neutral charcoal with a violet/blue background glow, raised grey buttons, pill controls and large-radius cards (inspired by a minimal social UI kit). Its shapes and effects live in the `:where(:root:not([data-theme="light"]))` block at the end of `index.css`; keep them out of the light theme.
 - Chart colors come from CSS variables:
   - `--node-bg`, `--node-border`, `--node-role-color`, `--node-accent`, `--node-shadow`
   - `--link-color`, `--link-highlight`
@@ -109,10 +114,11 @@ actual.csv                 # Sample real-world data used by the e2e tests
 - Nodes use solid backgrounds. Don't add `backdrop-filter` or transparency, because it hurts readability over the links.
 
 ## Top navigation bar
+- The bar is glass (45% opaque + `backdrop-filter`). The chart SVG is `overflow: visible`, so panned cards show through behind it; the chart area itself still starts below the bar, so fit never hides anything. Keep `.app-container` on `overflow: clip`.
 - There is **no sidebar**. Every control lives in `TopBar` (left → right):
-  1. Brand: Network icon and an h1 "Org Chart".
+  1. Brand: the app icon (`public/icon.svg`, loaded via `import.meta.env.BASE_URL`) and an h1 "Org Chart".
   2. Chart picker `#chart-select` ("Select Active Chart").
-  3. Chart group: New chart, Delete chart.
+  3. Chart group: New chart, Rename chart (prompt dialog pre-filled with the current name), Delete chart.
   4. Search, in the centre column.
   5. View group: Expand all, Collapse all, Fit to screen, Full screen.
   6. Layout segment (`aria-pressed`): Top / Left / Right / Bottom, each a rotated Network glyph.
@@ -122,15 +128,19 @@ actual.csv                 # Sample real-world data used by the e2e tests
 - Icon buttons carry an `aria-label` that matches their tooltip title. Tooltips use `position="bottom"`.
 - The default-manager hint is the Add Member button's accessible description: `aria-describedby` → `#add-member-hint` (`data-testid=add-parent-hint`).
 - Responsive breakpoints:
-  - 1360px: the brand name and the Add label hide.
-  - 1180px: search moves to a second row.
-  - 760px: compact layout.
+  - 1420px: the brand name and the Add label hide.
+  - 1240px: search moves to a second row.
+  - 1000px: compact layout.
+  - The chart picker has a fixed width so long names cannot widen the bar. The e2e overflow test covers both sides of each breakpoint.
 - In full screen the top bar is hidden. The floating "Exit full screen" button restores it.
 - e2e checks that the bar stays on one row at 1440px without overflow, and that tooltips stay inside the window.
 
 ## d3-org-chart gotchas
 - The library **mutates the data objects** you give it. Always pass copies (the wrapper already does).
-- `OrgChartWrapper` takes a `chartId` prop. When it changes, the wrapper clears the chart (`data([]).render()`), drops all per-node state and calls `fit({ animate: false })`.
+- `_expanded` means "this card is visible" when the library rebuilds the tree, but its collapse button also clears it on the collapsed card. Call `syncExpandedFlags` before anything that rebuilds (data/layout change, highlight), or collapsed cards vanish.
+- d3-zoom claims all wheel events. The wrapper stops them over scrollable `.org-node__details` so details can scroll.
+- A newly loaded chart (app start or chart switch) is framed by `frameChart`: fit to the view, capped at 100% zoom. The "Fit to screen" button may still enlarge.
+- `OrgChartWrapper` takes a `chartId` prop. When it changes, the wrapper clears the chart (`data([]).render()`), drops all per-node state and calls `frameChart`.
   - Why: when every node leaves at once, d3's exit animation reads the old root's missing parent and logs `translate(NaN,NaN)` (one console error per node); same ids across charts would also inherit collapsed state; and the new chart would keep the old pan/zoom (it can look tiny or off-screen).
   - Pass something that identifies the chart, not the data.
 - Every `chart.render()` / `update()` rewrites the HTML of **all** cards (d3's `restyleForeignObjectElements`), about 185 ms per call at 1200 members. Don't call it when you don't have to:
@@ -140,6 +150,7 @@ actual.csv                 # Sample real-world data used by the e2e tests
 - `chart.duration(0)` is set when the user prefers reduced motion, because d3's JS transitions ignore the CSS rule.
 - `chart.center()` doesn't exist. Use `setCentered(id).render()` or the fit/zoom APIs.
 - When you use a new library method, add it to `src/d3-org-chart.d.ts`.
+- `details` may not carry `data-*` attributes (`ALLOW_DATA_ATTR: false`): chart actions are wired through them.
 - Node content is an HTML string. **Escape everything** with `escapeHtml`, render `details` only through `renderDetails`, and check image URLs with `safeImageUrl`.
 - Collapse/expand state must survive edits. The wrapper preserves `_expanded` across re-renders, and the e2e tests cover this.
 
@@ -167,7 +178,8 @@ actual.csv                 # Sample real-world data used by the e2e tests
 - `SearchBox` is an ARIA combobox: ArrowUp/Down move the active option (`aria-activedescendant`, wraps), Enter picks the active one (or the first), Escape clears, and the list closes when focus leaves the control.
   - The listbox's `onMouseDown={preventDefault}` is load-bearing: it keeps focus in the input so the blur handler doesn't close the list before the click lands (Safari doesn't focus buttons on click).
 - `Tooltip` closes on Escape (WCAG 1.4.13).
+- Page zoom is locked on mobile (viewport tag, `lib/zoomLock.ts`, `touch-action: manipulation` on controls only). Chart pinch zoom is d3's and still works.
 - Only memoize pure functions with `memoizeBounded` (`renderDetails`, `initialsAvatar`). The cache holds the output string, so the function must depend on nothing but its argument.
-- Keep the existing visual language (Poppins, node layout, blue accent) unless asked to change it.
+- Keep the existing visual language (Poppins, node layout; lavender accent in Dark, blue in Light) unless asked to change it.
 - The placeholder bullets in nodes (`placeholderBullets`) are intentional for now. Removing them is a product decision.
 - Don't commit or push unless the user asks.

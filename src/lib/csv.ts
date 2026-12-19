@@ -27,7 +27,8 @@ export function parseCSV(text: string): string[][] {
       }
       continue;
     }
-    if (char === '"') {
+    // A quote only opens a quoted field at its start; elsewhere (6" pipe, Bob "Bo" Lee) it is literal text.
+    if (char === '"' && field.trim() === '') {
       inQuotes = true;
     } else if (char === ',') {
       row.push(field);

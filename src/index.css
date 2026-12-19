@@ -1,40 +1,46 @@
 :root {
   color-scheme: dark;
-  --bg-primary: #0b1120;
-  --bg-secondary: #111827;
-  --bg-gradient: #0b1120;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --text-primary: #f8fafc;
-  --text-secondary: #a3b1c6;
-  --border: rgba(148, 163, 184, 0.18);
+  /* Neutral charcoal with a faint violet glow above and blue glow below; raised grey controls. */
+  --bg-primary: #1c1c1c;
+  --bg-secondary: #212121;
+  --bg-gradient:
+    radial-gradient(70% 55% at 50% -5%, rgba(139, 108, 196, 0.16), transparent 70%),
+    radial-gradient(60% 45% at 50% 105%, rgba(82, 104, 196, 0.13), transparent 70%),
+    #1c1c1c;
+  --accent: #a99bf0;
+  --accent-hover: #9585e6;
+  --text-primary: #ededed;
+  --text-secondary: #a8a8ad;
+  --border: rgba(255, 255, 255, 0.08);
 
-  --btn-primary-bg: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  --btn-primary-hover-bg: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
-  --btn-primary-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.3);
-  --btn-primary-hover-shadow: 0 6px 20px 0 rgba(59, 130, 246, 0.45);
+  --btn-primary-bg: linear-gradient(180deg, #4a4a4a 0%, #383838 100%);
+  --btn-primary-hover-bg: linear-gradient(180deg, #565656 0%, #424242 100%);
+  --btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px -6px rgba(0, 0, 0, 0.7);
+  --btn-primary-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 22px -6px rgba(0, 0, 0, 0.75);
+  --raised-bg: linear-gradient(180deg, #3b3b3b 0%, #2f2f2f 100%);
+  --raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 2px 6px rgba(0, 0, 0, 0.35);
 
-  --node-bg: #172033;
-  --node-border: #2c3a52;
-  --node-role-color: #60a5fa;
-  --node-accent: #3b82f6;
-  --node-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --node-bg: #262626;
+  --node-border: #3e3e3e;
+  --node-role-color: #b9aef5;
+  --node-accent: #a99bf0;
+  --node-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 30px rgba(0, 0, 0, 0.4);
 
   /* Chart SVG elements */
-  --link-color: #64748b;
-  --link-highlight: #60a5fa;
-  --expand-btn-bg: #1e293b;
-  --expand-btn-border: #475569;
-  --expand-btn-color: #e2e8f0;
+  --link-color: #6e6e74;
+  --link-highlight: #a99bf0;
+  --expand-btn-bg: #303030;
+  --expand-btn-border: #4c4c4c;
+  --expand-btn-color: #e6e6e8;
 
-  --btn-sec-bg: #1e293b;
-  --btn-sec-hover-bg: #334155;
+  --btn-sec-bg: #2c2c2c;
+  --btn-sec-hover-bg: #363636;
   --btn-sec-hover-color: #ffffff;
-  --btn-sec-hover-border: #475569;
+  --btn-sec-hover-border: #484848;
 
-  --form-input-bg: #0b1120;
-  --card-header-bg: #1e293b;
-  --card-header-border: #334155;
+  --form-input-bg: #272727;
+  --card-header-bg: #2a2a2a;
+  --card-header-border: #3a3a3a;
 }
 
 [data-theme="light"] {
@@ -94,12 +100,24 @@ body {
   padding: 0 !important;
 }
 
+/* No double-tap zoom on controls. Leaf elements only: touch-action on containers breaks iOS scrolling. */
+a,
+button,
+input,
+textarea,
+select,
+label,
+[role="button"] {
+  touch-action: manipulation;
+}
+
 .app-container {
   display: grid;
   grid-template-rows: auto 1fr;
   height: 100% !important;
   width: 100% !important;
-  overflow: hidden;
+  /* clip, not hidden: focusing an off-screen card must never scroll the toolbar away. */
+  overflow: clip;
 }
 
 .app-container.fullscreen-active {
@@ -113,7 +131,6 @@ body {
 .main-content {
   padding: 0;
   position: relative;
-  overflow: hidden;
   height: 100%;
   min-height: 0;
 }
@@ -134,7 +151,10 @@ h3 {
   align-items: center;
   gap: 1.25rem;
   padding: 0.7rem 1.25rem;
-  background-color: var(--bg-secondary);
+  /* Glass: 45% opaque, with whatever passes underneath blurred. */
+  background-color: color-mix(in srgb, var(--bg-secondary) 45%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
   border-bottom: 1px solid var(--border);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02), 0 8px 24px -16px rgba(0, 0, 0, 0.45);
 }
@@ -174,15 +194,11 @@ h3 {
 }
 
 .brand__mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  flex-shrink: 0;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  color: #fff;
-  background: var(--btn-primary-bg);
-  box-shadow: var(--btn-primary-shadow);
+  border-radius: 9px; /* the icon artwork is full-bleed square */
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.45);
 }
 
 .brand__name {
@@ -203,8 +219,7 @@ h3 {
 .chart-picker__select {
   appearance: none;
   height: 38px;
-  min-width: 150px;
-  max-width: 220px;
+  width: 160px; /* fixed: a long chart name must not push the toolbar off screen */
   padding: 0 2.2rem 0 0.9rem;
   border-radius: 10px;
   border: 1px solid var(--border);
@@ -276,7 +291,8 @@ h3 {
   color: #ef4444;
 }
 
-.tb-btn.is-success {
+.tb-btn.is-success,
+.tb-btn.is-success:hover:not(:disabled) {
   background-color: #059669;
   color: #fff;
 }
@@ -420,7 +436,7 @@ h3 {
 }
 
 /* Responsive: compress, then wrap the search onto its own row. */
-@media (max-width: 1360px) {
+@media (max-width: 1420px) {
   .brand__name,
   .tb-primary__label {
     display: none;
@@ -431,7 +447,7 @@ h3 {
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1240px) {
   .topbar {
     grid-template-columns: auto auto;
     justify-content: space-between;
@@ -448,7 +464,7 @@ h3 {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   .topbar {
     grid-template-columns: 1fr;
   }
@@ -498,6 +514,7 @@ h3 {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
   padding: 0.75rem;
+  font-family: inherit;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -525,7 +542,11 @@ h3 {
   bottom: 0;
   background: var(--bg-gradient);
   box-sizing: border-box;
-  overflow: hidden;
+}
+
+/* Cards panned or zoomed past the top of the chart area stay visible behind the glass toolbar. */
+.org-chart-container svg.svg-chart-container {
+  overflow: visible;
 }
 
 /* Custom Scrollbar */
@@ -850,6 +871,38 @@ input[type="search"]::-webkit-search-cancel-button {
   }
 }
 
+.photo-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.photo-row__preview {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  object-fit: cover;
+}
+
+.form-group label.photo-row__upload,
+.photo-row__remove {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 38px;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+.photo-row__upload:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -1115,4 +1168,89 @@ input[type="search"]::-webkit-search-cancel-button {
 
 .org-expand-btn svg {
   flex-shrink: 0;
+}
+
+/* ---------- Dark theme shapes and button effects ---------- */
+/* :where() adds no specificity, so more specific state rules above (danger, success) still win. */
+:where(:root:not([data-theme="light"])) {
+  .modal-close,
+  .node-action-btn {
+    border-radius: 50%;
+  }
+
+  .chart-picker__select,
+  .tb-group,
+  .tb-seg,
+  .tb-btn,
+  .tb-seg__btn,
+  .tb-primary,
+  .btn-primary,
+  .btn-secondary,
+  .icon-btn-secondary {
+    border-radius: 999px;
+  }
+
+  .chart-picker__select {
+    padding-left: 1.1rem;
+    box-shadow: var(--raised-shadow);
+  }
+
+  .tb-btn:hover:not(:disabled),
+  .node-action-btn:hover {
+    box-shadow: var(--raised-shadow);
+  }
+
+  .tb-seg__btn.is-active {
+    background: var(--raised-bg);
+    box-shadow: var(--raised-shadow);
+  }
+
+  .node-action-btn:not(.node-action-btn--danger):hover,
+  .node-action-btn:not(.node-action-btn--danger):focus-visible {
+    background: var(--raised-bg);
+  }
+
+  .btn-secondary,
+  .node-action-btn {
+    box-shadow: var(--raised-shadow);
+  }
+
+  .search__input:focus,
+  .form-input:focus {
+    box-shadow: 0 0 0 3px rgba(169, 155, 240, 0.22);
+  }
+
+  .form-input {
+    border-radius: 14px;
+  }
+
+  /* Glassy cards: a lit top edge and a soft halo instead of a hard drop shadow. */
+  .modal-panel {
+    border-radius: 24px;
+    background: linear-gradient(180deg, #2c2c2c 0%, #222222 100%);
+    border-top-color: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 0 60px rgba(255, 255, 255, 0.05), 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  }
+
+  .search-results,
+  .chart-overlay {
+    border-radius: 20px;
+  }
+
+  .search-result {
+    border-bottom: none;
+    border-radius: 14px;
+  }
+
+  .org-node {
+    border-radius: 22px;
+  }
+
+  .org-node__avatar {
+    border-color: #4c4c4c;
+  }
+
+  .form-error {
+    border-radius: 14px;
+  }
 }

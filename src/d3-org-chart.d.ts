@@ -52,6 +52,8 @@ declare module 'd3-org-chart' {
     nodeUpdate(fn: (this: SVGGElement, node: OrgChartNode<T>, index: number, arr: unknown[]) => void): this;
     render(): this;
     fit(options?: FitOptions<T>): this;
+    /** Sets the zoom level that `fit({ scale: false })` keeps. */
+    initialZoom(level: number): this;
     expandAll(): this;
     collapseAll(): this;
     setExpanded(id: string, expanded?: boolean): this;
@@ -64,5 +66,7 @@ declare module 'd3-org-chart' {
     exportImg(options?: { full?: boolean; scale?: number; save?: boolean; backgroundColor?: string }): void;
     exportSvg(): this;
     getChartState(): Record<string, unknown>;
+    /** Removes the SVG contents and the library's window resize listener. */
+    clear(): void;
   }
 }

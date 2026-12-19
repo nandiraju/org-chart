@@ -8,6 +8,7 @@ import { TopBar } from './components/TopBar';
 import { SearchBox } from './components/SearchBox';
 import type { Layout, Member, SavedChart, Theme } from './types';
 import { safeImageUrl } from './lib/html';
+import { formatDocumentTitle } from './lib/seo';
 import { exportFilename, membersToCSV, parseMembersCSV } from './lib/csv';
 import { generateId, getRoots, getValidParentOptions, removeMemberCascade, validateHierarchy } from './lib/tree';
 import {
@@ -23,7 +24,8 @@ import {
   saveTheme,
 } from './lib/storage';
 
-const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+/** Above what storage can hold, so an export with many uploaded pictures can always be re-imported. */
+const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 /** Browsers can cancel a download if its blob URL is revoked right after the click, so keep it alive for a while. */
 const REVOKE_URL_DELAY_MS = 40_000;
 
@@ -78,6 +80,10 @@ function App() {
     saveTheme(theme);
   }, [theme]);
 
+  useEffect(() => {
+    document.title = formatDocumentTitle(activeChart?.name);
+  }, [activeChart?.name]);
+
   useEffect(() => saveLayout(layout), [layout]);
 
   // Autosave. Warn once per failure streak: otherwise a full or blocked storage silently loses every edit.
@@ -105,7 +111,15 @@ function App() {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== STORAGE_KEY || !event.newValue) return;
       const incoming = loadCharts();
-      setCharts(prev => (JSON.stringify(prev) === JSON.stringify(incoming) ? prev : incoming));
+      // Keep unchanged charts by identity so an edit to another chart doesn't redraw the one on screen.
+      setCharts(prev => {
+        let changed = Object.keys(prev).length !== Object.keys(incoming).length;
+        for (const [id, chart] of Object.entries(incoming)) {
+          if (prev[id] && JSON.stringify(prev[id]) === JSON.stringify(chart)) incoming[id] = prev[id];
+          else changed = true;
+        }
+        return changed ? incoming : prev;
+      });
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -225,6 +239,23 @@ function App() {
     });
   };
 
+  const renameActiveChart = () => {
+    if (!activeChart) return;
+    openModal({
+      type: 'prompt',
+      title: 'Rename Chart',
+      description: 'Enter a new name for this chart:',
+      defaultValue: activeChart.name,
+      confirmLabel: 'Rename',
+      onConfirm: name =>
+        setCharts(prev => {
+          const chart = prev[currentChartId];
+          if (!chart || chart.name === name) return prev;
+          return { ...prev, [currentChartId]: { ...chart, name } };
+        }),
+    });
+  };
+
   const deleteActiveChart = () => {
     if (Object.keys(charts).length <= 1) {
       openModal({ type: 'alert', title: 'Cannot Delete', description: 'You cannot delete the only remaining chart. Please create a new one first.' });
@@ -256,7 +287,7 @@ function App() {
     input.value = ''; // allow re-importing the same file
     if (!file) return;
     if (file.size > MAX_IMPORT_BYTES) {
-      openModal({ type: 'alert', title: 'File Too Large', description: 'CSV files must be smaller than 5 MB.' });
+      openModal({ type: 'alert', title: 'File Too Large', description: 'CSV files must be smaller than 10 MB.' });
       return;
     }
 
@@ -335,6 +366,7 @@ function App() {
         currentChartId={currentChartId}
         onSwitchChart={switchChart}
         onNewChart={createChart}
+        onRenameChart={renameActiveChart}
         onDeleteChart={deleteActiveChart}
         search={
           <SearchBox

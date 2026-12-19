@@ -1,11 +1,44 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
-import { OrgChart } from 'd3-org-chart';
+import { OrgChart, type OrgChartNode } from 'd3-org-chart';
 import type { Layout, Member } from '../types';
 import { validateHierarchy } from '../lib/tree';
 import { NODE_HEIGHT, NODE_WIDTH, renderExpandButton, renderNodeContent } from '../lib/nodeTemplate';
 
 /** d3-org-chart mutates the objects it is given, so it only ever receives these private copies. */
 type ChartDatum = Member & { _expanded?: boolean; _highlighted?: boolean; _upToTheRootHighlighted?: boolean };
+
+/**
+ * d3-org-chart rebuilds the tree from each datum's `_expanded` flag, which it reads as "this card is visible",
+ * but its collapse button also clears the flag on the collapsed card itself, so the next rebuild would hide that
+ * card. Call this before any rebuild to re-derive the flags from what is actually on screen.
+ */
+function syncExpandedFlags(chart: OrgChart<ChartDatum>, chartData: ChartDatum[]) {
+  if (!chartData.length) return;
+  const { root } = chart.getChartState() as { root?: OrgChartNode<ChartDatum> };
+  if (!root) return;
+  const visible = new Set<unknown>();
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop()!;
+    visible.add(node.data);
+    for (const child of node.children ?? []) stack.push(child);
+  }
+  for (const d of chartData) d._expanded = visible.has(d);
+}
+
+/**
+ * Default view for a freshly loaded chart: everything on screen, shrinking as needed, but never enlarging
+ * cards past their natural size (a one-person chart would otherwise fill the window).
+ */
+function frameChart(chart: OrgChart<ChartDatum>) {
+  chart.fit({
+    animate: false,
+    onCompleted: () => {
+      const { lastTransform } = chart.getChartState() as { lastTransform: { k: number } };
+      if (lastTransform.k > 1) chart.initialZoom(1).fit({ animate: false, scale: false });
+    },
+  });
+}
 
 interface Props {
   /** Identity of the chart being shown. Changing it resets the view and per-node state. */
@@ -62,15 +95,19 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
       const chart = chartRef.current;
       const chartData = chartDataRef.current;
       if (!chart || !chartData.length) return;
+      const found = !!id && chartData.some(d => d.id === id);
+      // Nothing to clear: skip repainting every card (Escape in an empty search box lands here).
+      if (!found && !chartData.some(d => d._highlighted)) return;
+      syncExpandedFlags(chart, chartData);
       // Reset the flags ourselves (including nodes hidden in collapsed branches, which d3 skips).
       for (const d of chartData) {
         d._highlighted = false;
         d._upToTheRootHighlighted = false;
       }
-      if (id && chartData.some(d => d.id === id)) {
+      if (found) {
         // setHighlighted expands all ancestors and marks the node as centered. One render only:
         // clearHighlighting() would repaint every card first.
-        chart.setHighlighted(id).render();
+        chart.setHighlighted(id!).render();
       } else {
         chart.clearHighlighting();
       }
@@ -120,6 +157,15 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
       }
     };
 
+    // d3-zoom claims every wheel event, so long card details could never be scrolled. Keep those from reaching it
+    // (ctrl+wheel is a pinch gesture and still zooms the chart).
+    const handleWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || !(event.target instanceof Element)) return;
+      const details = event.target.closest('.org-node__details');
+      if (details && details.scrollHeight > details.clientHeight) event.stopPropagation();
+    };
+
+    container.addEventListener('wheel', handleWheel, { capture: true, passive: true });
     container.addEventListener('click', handleClick, true);
     container.addEventListener('keydown', handleKeyDown, true);
     container.addEventListener('error', handleImageError, true);
@@ -143,6 +189,8 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      chart.clear(); // also removes the window resize listener the library registers
+      container.removeEventListener('wheel', handleWheel, true);
       container.removeEventListener('click', handleClick, true);
       container.removeEventListener('keydown', handleKeyDown, true);
       container.removeEventListener('error', handleImageError, true);
@@ -165,6 +213,7 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
     // parent and emits translate(NaN,NaN)), and forget per-node state so equal ids don't inherit it.
     const chartChanged = renderedChartIdRef.current !== null && renderedChartIdRef.current !== chartId;
     renderedChartIdRef.current = chartId;
+    if (!chartChanged) syncExpandedFlags(chart, chartDataRef.current);
 
     if (chartChanged || !canRender) {
       // render() with empty data removes the node/link layers.
@@ -215,10 +264,10 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
         })
         .render();
 
-      if (chartChanged) {
-        // Frame the new chart; otherwise it inherits the previous chart's pan/zoom and can appear tiny or off-screen.
-        chart.fit({ animate: false });
-      } else if (renderedLayoutRef.current !== null && renderedLayoutRef.current !== layout) {
+      if (chartChanged || renderedLayoutRef.current === null) {
+        // Newly loaded (app start or chart switch). A switched chart would otherwise inherit the previous pan/zoom.
+        frameChart(chart);
+      } else if (renderedLayoutRef.current !== layout) {
         chart.fit();
       }
       renderedLayoutRef.current = layout;
@@ -233,7 +282,7 @@ export const OrgChartWrapper = forwardRef<OrgChartRef, Props>(function OrgChartW
         className="org-chart-container"
         data-testid="org-chart-container"
         ref={containerRef}
-        style={{ height: '100%', width: '100%', background: 'var(--bg-gradient)', overflow: 'hidden' }}
+        style={{ height: '100%', width: '100%', background: 'var(--bg-gradient)' }}
       />
       {data.length === 0 && (
         <div className="chart-overlay" role="status">

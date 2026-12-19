@@ -169,3 +169,10 @@ describe('renderExpandButton', () => {
     expect([rot('right', false), rot('right', true)]).toEqual(['90', '-90']);
   });
 });
+
+describe('renderDetails data attributes', () => {
+  it('strips them so details cannot forge chart actions', () => {
+    const html = renderDetails('<div data-action="delete" data-id="1">hi</div>');
+    expect(html).toBe('<div>hi</div>');
+  });
+});

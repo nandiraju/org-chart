@@ -430,11 +430,12 @@ describe('App', () => {
       const fit = vi.spyOn(OrgChart.prototype, 'fit');
       render(<App />);
       await waitFor(() => expect(chart().querySelectorAll('.org-node')).toHaveLength(4));
-      expect(fit).not.toHaveBeenCalled(); // the very first render keeps d3's default placement
+      expect(fit).toHaveBeenCalled(); // the first load is framed too
+      fit.mockClear();
 
       await user.selectOptions(screen.getByRole('combobox', { name: /select active chart/i }), 'b');
       await waitFor(() => expect(chart().textContent).toContain('(B)'));
-      expect(fit).toHaveBeenCalledWith({ animate: false });
+      expect(fit).toHaveBeenCalledWith(expect.objectContaining({ animate: false }));
     });
 
     it('wipes the old chart before drawing the new one so d3 never animates every node out at once', async () => {
@@ -600,5 +601,93 @@ describe('App', () => {
       await user.selectOptions(screen.getByRole('combobox', { name: /select active chart/i }), 'b');
       expect(setItem.mock.calls.map(([key]) => key)).toEqual(['org_viz_current_id']);
     });
+  });
+
+  it('keeps a collapsed card on screen when the chart is rebuilt', async () => {
+    const user = userEvent.setup();
+    // A single chain, so no sibling can hold the collapsed card open.
+    seed([...team.slice(0, 3), { id: '5', parentId: '3', name: 'Linus Pauling', role: 'Intern' }]);
+    render(<App />);
+    const card = (id: string) => chart().querySelector(`[data-node-id="${id}"]`);
+    await waitFor(() => expect(card('5')).not.toBeNull());
+    fireEvent.click(card('3')!.closest('g.node')!.querySelector('.node-button-rect')!);
+    await waitFor(() => expect(card('5')).toBeNull());
+
+    fireEvent.click(chart().querySelector('[data-action="edit"][data-id="1"]')!);
+    const form = within(screen.getByTestId('edit-member-form'));
+    await user.type(form.getByLabelText('Full Name'), ' II');
+    await user.click(form.getByRole('button', { name: 'Update Member' }));
+
+    await waitFor(() => expect(chart().textContent).toContain('Ada Lovelace II'));
+    // Removed cards linger until d3's exit transition ends, so wait it out before asserting.
+    const transitionsDone = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 600)));
+    await transitionsDone();
+    expect(card('3')).not.toBeNull();
+    expect(card('5')).toBeNull();
+
+    // Search rebuilds the tree too.
+    await user.type(screen.getByRole('combobox', { name: /search members/i }), 'Ada{Enter}');
+    await transitionsDone();
+    expect(card('3')).not.toBeNull();
+    expect(card('5')).toBeNull();
+  });
+
+  it('lets long card details scroll instead of zooming the chart', async () => {
+    seed(team);
+    render(<App />);
+    await waitFor(() => expect(chart().querySelector('.org-node__details')).not.toBeNull());
+    const details = chart().querySelector<HTMLElement>('.org-node__details')!;
+    const reachedSvg = vi.fn();
+    chart().querySelector('svg.svg-chart-container')!.addEventListener('wheel', reachedSvg);
+
+    fireEvent.wheel(details); // nothing to scroll: zoom as usual
+    expect(reachedSvg).toHaveBeenCalledTimes(1);
+
+    Object.defineProperty(details, 'scrollHeight', { value: 500 });
+    fireEvent.wheel(details);
+    expect(reachedSvg).toHaveBeenCalledTimes(1);
+    fireEvent.wheel(details, { ctrlKey: true }); // pinch still zooms
+    expect(reachedSvg).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not redraw when another tab only changes a different chart', async () => {
+    seed(team);
+    render(<App />);
+    await waitFor(() => expect(chart().querySelector('[data-node-id="1"]')).not.toBeNull());
+    const renderSpy = vi.spyOn(OrgChart.prototype as unknown as { update: () => void }, 'update');
+    const charts = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as Record<string, SavedChart>;
+    charts.other = { id: 'other', name: 'From another tab', data: team.slice(0, 1) };
+    const newValue = JSON.stringify(charts);
+    localStorage.setItem(STORAGE_KEY, newValue);
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue })));
+
+    expect(screen.getByRole('option', { name: 'From another tab' })).toBeInTheDocument();
+    expect(renderSpy).not.toHaveBeenCalled();
+  });
+
+  it('renames the active chart, keeping its members and without redrawing it', async () => {
+    const user = userEvent.setup();
+    seed(team, 'Old Name');
+    render(<App />);
+    await waitFor(() => expect(chart().querySelector('[data-node-id="1"]')).not.toBeNull());
+    const renderSpy = vi.spyOn(OrgChart.prototype as unknown as { update: () => void }, 'update');
+    const picker = screen.getByRole('combobox', { name: /select active chart/i });
+
+    await user.click(screen.getByRole('button', { name: 'Rename chart' }));
+    const input = screen.getByRole('textbox', { name: 'Rename Chart' });
+    expect(input).toHaveValue('Old Name');
+    await user.clear(input);
+    expect(screen.getByRole('button', { name: 'Rename' })).toBeDisabled();
+    await user.type(input, '  Platform Team  {Enter}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(picker).toHaveDisplayValue('Platform Team');
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as Record<string, SavedChart>;
+    expect(stored.seeded).toEqual({ id: 'seeded', name: 'Platform Team', data: team });
+    expect(renderSpy).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Rename chart' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(picker).toHaveDisplayValue('Platform Team');
   });
 });

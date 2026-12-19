@@ -97,10 +97,11 @@ export function validateHierarchy(data: Member[]): HierarchyIssue[] {
   // Cycle detection: walk up from each node.
   const byId = new Map(data.map(m => [m.id, m]));
   const inCycle = new Set<string>();
+  const walked = new Set<string>(); // already followed to its end: keeps long chains linear
   for (const m of data) {
     const path = new Set<string>();
     let current: Member | undefined = m;
-    while (current && current.parentId && !inCycle.has(current.id)) {
+    while (current && current.parentId && !inCycle.has(current.id) && !walked.has(current.id)) {
       if (path.has(current.id)) {
         inCycle.add(current.id);
         break;
@@ -108,6 +109,7 @@ export function validateHierarchy(data: Member[]): HierarchyIssue[] {
       path.add(current.id);
       current = byId.get(current.parentId);
     }
+    for (const id of path) walked.add(id);
   }
   const cycleIds = [...inCycle].filter(id => byId.get(id)?.parentId !== id);
   if (cycleIds.length) {

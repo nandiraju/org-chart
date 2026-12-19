@@ -9,6 +9,7 @@ import {
   Maximize2,
   Moon,
   Network,
+  Pencil,
   Save,
   Scan,
   Sun,
@@ -24,6 +25,7 @@ export interface TopBarProps {
   currentChartId: string;
   onSwitchChart: (id: string) => void;
   onNewChart: () => void;
+  onRenameChart: () => void;
   onDeleteChart: () => void;
 
   /** The search control, rendered in the centre of the bar. */
@@ -88,9 +90,8 @@ export function TopBar(props: TopBarProps) {
     <header className="topbar">
       <div className="topbar__start">
         <div className="brand">
-          <span className="brand__mark" aria-hidden="true">
-            <Network size={18} />
-          </span>
+          {/* Decorative: the heading beside it already names the app. */}
+          <img className="brand__mark" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={34} height={34} />
           <h1 className="brand__name">Org Chart</h1>
         </div>
 
@@ -111,6 +112,9 @@ export function TopBar(props: TopBarProps) {
         <div className="tb-group" role="group" aria-label="Chart">
           <IconButton label="New chart" description="Start a fresh organizational chart." onClick={props.onNewChart}>
             <FolderPlus size={ICON} />
+          </IconButton>
+          <IconButton label="Rename chart" description="Change the name of the active chart." onClick={props.onRenameChart}>
+            <Pencil size={ICON} />
           </IconButton>
           <IconButton label="Delete chart" description="Permanently remove the active chart." onClick={props.onDeleteChart} className="tb-btn--danger">
             <Trash2 size={ICON} />

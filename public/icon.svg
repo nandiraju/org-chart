@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <!-- Velvety deep sapphire-to-cobalt base backdrop -->
+    <linearGradient id="bg-base" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb" />
+      <stop offset="46%" stop-color="#1d4ed8" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+
+    <!-- Top-center ambient light bloom -->
+    <radialGradient id="bg-bloom" cx="256" cy="36" r="370" fx="256" fy="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.62" />
+      <stop offset="32%" stop-color="#3b82f6" stop-opacity="0.44" />
+      <stop offset="70%" stop-color="#1d4ed8" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle center stage backlight behind glass motif -->
+    <radialGradient id="bg-stage" cx="256" cy="264" r="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.24" />
+      <stop offset="65%" stop-color="#2563eb" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Top-edge ambient sheen on backdrop -->
+    <linearGradient id="bg-top-sheen" x1="256" y1="0" x2="256" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Luminous frosted-glass connector gradient -->
+    <linearGradient id="connector-fill" x1="256" y1="188" x2="256" y2="328" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.90" />
+      <stop offset="50%" stop-color="#e0f2fe" stop-opacity="0.82" />
+      <stop offset="100%" stop-color="#bfdbfe" stop-opacity="0.76" />
+    </linearGradient>
+
+    <!-- Hero top node frosted pearl-glass fill -->
+    <linearGradient id="glass-parent" x1="256" y1="82" x2="256" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98" />
+      <stop offset="48%" stop-color="#f4f9ff" stop-opacity="0.94" />
+      <stop offset="100%" stop-color="#dbeafe" stop-opacity="0.88" />
+    </linearGradient>
+
+    <!-- Child node frosted pearl-glass fill -->
+    <linearGradient id="glass-child" x1="256" y1="316" x2="256" y2="424" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96" />
+      <stop offset="52%" stop-color="#eff6ff" stop-opacity="0.90" />
+      <stop offset="100%" stop-color="#cfe4fe" stop-opacity="0.84" />
+    </linearGradient>
+
+    <!-- Specular rim gradient for parent node (bright 1px top highlight) -->
+    <linearGradient id="rim-parent" x1="256" y1="82" x2="256" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="18%" stop-color="#ffffff" stop-opacity="0.55" />
+      <stop offset="85%" stop-color="#bfdbfe" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.42" />
+    </linearGradient>
+
+    <!-- Specular rim gradient for child nodes -->
+    <linearGradient id="rim-child" x1="256" y1="316" x2="256" y2="424" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="20%" stop-color="#ffffff" stop-opacity="0.52" />
+      <stop offset="85%" stop-color="#bfdbfe" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.38" />
+    </linearGradient>
+
+    <!-- Tonal sapphire inner glass detail -->
+    <linearGradient id="inner-pill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0.26" />
+    </linearGradient>
+
+    <!-- Soft diffused Apple HIG elevation shadow for nodes -->
+    <filter id="node-shadow" x="-20%" y="-15%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#050b1f" flood-opacity="0.46" />
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#071233" flood-opacity="0.28" />
+    </filter>
+
+    <!-- Soft diffused shadow for connector tree -->
+    <filter id="connector-shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#060e26" flood-opacity="0.36" />
+    </filter>
+
+    <!-- Mask so connectors join card edges cleanly without bleeding beneath translucent glass -->
+    <mask id="connector-cutout" maskUnits="userSpaceOnUse">
+      <rect width="512" height="512" fill="#ffffff" />
+      <rect x="172" y="82" width="168" height="114" rx="34" fill="#000000" />
+      <rect x="72" y="316" width="152" height="108" rx="32" fill="#000000" />
+      <rect x="288" y="316" width="152" height="108" rx="32" fill="#000000" />
+    </mask>
+  </defs>
+
+  <!-- Full-bleed 1:1 canvas backdrop -->
+  <rect width="512" height="512" fill="url(#bg-base)" />
+  <rect width="512" height="512" fill="url(#bg-bloom)" />
+  <rect width="512" height="512" fill="url(#bg-stage)" />
+  <rect width="512" height="48" fill="url(#bg-top-sheen)" />
+
+  <!-- Foreground hierarchy motif -->
+  <g id="motif">
+    <!-- Frosted glass branching connectors -->
+    <g mask="url(#connector-cutout)">
+      <g filter="url(#connector-shadow)">
+        <path
+          d="M 256 186 V 256 M 148 324 V 284 A 28 28 0 0 1 176 256 H 336 A 28 28 0 0 1 364 284 V 324"
+          stroke="url(#connector-fill)"
+          stroke-width="28"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <!-- 1px top-edge specular highlight along the horizontal crossbar -->
+        <path
+          d="M 176 242.5 H 336"
+          stroke="#ffffff"
+          stroke-opacity="0.82"
+          stroke-width="1.25"
+          stroke-linecap="round"
+        />
+      </g>
+    </g>
+
+    <!-- Top Parent Node -->
+    <g filter="url(#node-shadow)">
+      <rect x="172" y="82" width="168" height="114" rx="34" fill="url(#glass-parent)" />
+      <!-- Subtle sculptural inner avatar + role capsule (purely geometric, dissolves cleanly at 16x16) -->
+      <circle cx="214" cy="139" r="19" fill="url(#inner-pill)" />
+      <rect x="245" y="126" width="66" height="11" rx="5.5" fill="url(#inner-pill)" />
+      <rect x="245" y="145" width="44" height="9" rx="4.5" fill="#2563eb" fill-opacity="0.13" />
+      <!-- Glass rim + 1px top-edge specular highlight -->
+      <rect x="172.75" y="82.75" width="166.5" height="112.5" rx="33.25" stroke="url(#rim-parent)" stroke-width="1.5" />
+      <path d="M 204 83 H 308" stroke="#ffffff" stroke-width="1.25" stroke-linecap="round" />
+    </g>
+
+    <!-- Bottom-Left Child Node -->
+    <g filter="url(#node-shadow)">
+      <rect x="72" y="316" width="152" height="108" rx="32" fill="url(#glass-child)" />
+      <circle cx="111" cy="370" r="17" fill="url(#inner-pill)" />
+      <rect x="139" y="358" width="58" height="10" rx="5" fill="url(#inner-pill)" />
+      <rect x="139" y="376" width="38" height="8" rx="4" fill="#2563eb" fill-opacity="0.12" />
+      <rect x="72.75" y="316.75" width="150.5" height="106.5" rx="31.25" stroke="url(#rim-child)" stroke-width="1.5" />
+      <path d="M 102 317 H 194" stroke="#ffffff" stroke-width="1.25" stroke-linecap="round" />
+    </g>
+
+    <!-- Bottom-Right Child Node -->
+    <g filter="url(#node-shadow)">
+      <rect x="288" y="316" width="152" height="108" rx="32" fill="url(#glass-child)" />
+      <circle cx="327" cy="370" r="17" fill="url(#inner-pill)" />
+      <rect x="355" y="358" width="58" height="10" rx="5" fill="url(#inner-pill)" />
+      <rect x="355" y="376" width="38" height="8" rx="4" fill="#2563eb" fill-opacity="0.12" />
+      <rect x="288.75" y="316.75" width="150.5" height="106.5" rx="31.25" stroke="url(#rim-child)" stroke-width="1.5" />
+      <path d="M 318 317 H 410" stroke="#ffffff" stroke-width="1.25" stroke-linecap="round" />
+    </g>
+  </g>
+</svg>

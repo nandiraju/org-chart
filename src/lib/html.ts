@@ -17,9 +17,10 @@ export function escapeHtml(value: unknown): string {
 /**
  * Wraps a pure function with a small bounded cache. The chart re-renders every card on each
  * update, so repeated sanitising / SVG building for unchanged members is pure waste.
- * The cache is simply emptied when full: cheap, and good enough for a UI-sized working set.
+ * The cache is simply emptied when full, so `max` must exceed the largest chart: every render walks all
+ * members in order, and a smaller cache would never hit.
  */
-export function memoizeBounded<K, V>(fn: (key: K) => V, max = 1000): (key: K) => V {
+export function memoizeBounded<K, V>(fn: (key: K) => V, max = 10_000): (key: K) => V {
   const cache = new Map<K, V>();
   return key => {
     if (cache.has(key)) return cache.get(key) as V;
@@ -44,6 +45,8 @@ export const renderDetails = memoizeBounded(function renderDetails(details: stri
   return DOMPurify.sanitize(details, {
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'object', 'embed', 'link', 'meta'],
     FORBID_ATTR: ['id', 'name'],
+    // The chart wires its edit/delete actions through data-* attributes; details must not be able to forge them.
+    ALLOW_DATA_ATTR: false,
   });
 });
 

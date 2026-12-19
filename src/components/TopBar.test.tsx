@@ -12,6 +12,7 @@ function setup(overrides: Partial<TopBarProps> = {}) {
     currentChartId: 'a',
     onSwitchChart: vi.fn(),
     onNewChart: vi.fn(),
+    onRenameChart: vi.fn(),
     onDeleteChart: vi.fn(),
     search: <input aria-label="Search slot" />,
     onAddMember: vi.fn(),
@@ -43,6 +44,12 @@ describe('TopBar', () => {
     expect(within(banner).getByRole('textbox', { name: 'Search slot' })).toBeInTheDocument();
   });
 
+  it('shows the app icon next to the heading', () => {
+    setup();
+    const icon = screen.getByRole('banner').querySelector('img.brand__mark');
+    expect(icon?.getAttribute('src')).toMatch(/\/icon\.svg$/);
+  });
+
   it('lists charts and switches the active one', async () => {
     const user = userEvent.setup();
     const props = setup();
@@ -55,6 +62,7 @@ describe('TopBar', () => {
 
   it.each([
     ['New chart', 'onNewChart'],
+    ['Rename chart', 'onRenameChart'],
     ['Delete chart', 'onDeleteChart'],
     ['Expand all', 'onExpandAll'],
     ['Collapse all', 'onCollapseAll'],

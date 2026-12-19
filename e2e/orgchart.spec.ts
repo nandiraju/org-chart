@@ -50,15 +50,40 @@ test.afterEach(() => {
 });
 
 test('has a proper document title and renders the default chart', async ({ page }) => {
-  await expect(page).toHaveTitle('Org Chart Builder');
+  await expect(page).toHaveTitle('Org Chart — Team structure, clearly visualized.');
   await expect(nodes(page)).toHaveCount(1);
   await expect(node(page, '1')).toContainText('John Doe');
   // Default avatar is a self-contained initials SVG, not a network image.
   await expect(node(page, '1').locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml/);
 });
 
+test('serves icons, social preview cards, manifest, robots.txt, sitemap.xml, and llms.txt files', async ({ request }) => {
+  for (const asset of [
+    'favicon.ico',
+    'icon.svg',
+    'icon.png',
+    'apple-icon.png',
+    'icon-192.png',
+    'icon-512.png',
+    'icon-512-maskable.png',
+    'opengraph-image.png',
+    'opengraph-image.alt.txt',
+    'twitter-image.png',
+    'twitter-image.alt.txt',
+    'manifest.webmanifest',
+    'robots.txt',
+    'sitemap.xml',
+    'llms.txt',
+    'llms-full.txt',
+  ]) {
+    const res = await request.get(asset);
+    expect(res.status(), `${asset} should return HTTP 200`).toBe(200);
+  }
+});
+
 test('imports the sample CSV and draws every member as a connected tree', async ({ page }) => {
   await importSample(page);
+  await expect(page).toHaveTitle('actual — Org Chart');
   // d3-org-chart draws one link per non-root node.
   await expect(chart(page).locator('path.link')).toHaveCount(SAMPLE_COUNT - 1);
   await expect(page.getByRole('combobox', { name: /select active chart/i })).toHaveValue(/.+/);
@@ -279,7 +304,7 @@ test('top navigation bar holds every control on one row, with no sidebar', async
   expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 
   const controls = [
-    'New chart', 'Delete chart', 'Expand all', 'Collapse all', 'Fit to screen', 'Full screen',
+    'New chart', 'Rename chart', 'Delete chart', 'Expand all', 'Collapse all', 'Fit to screen', 'Full screen',
     'Top', 'Left', 'Right', 'Bottom', 'Export CSV', 'Save changes', 'Dark', 'Light', 'Add Member',
   ];
   for (const name of controls) {
@@ -293,6 +318,90 @@ test('top navigation bar holds every control on one row, with no sidebar', async
   const area = (await chart(page).boundingBox())!;
   expect(Math.abs(area.y - (barBox.y + barBox.height))).toBeLessThan(2);
   expect(area.width).toBeGreaterThan(1430);
+});
+
+test('renames the chart and keeps the name after a reload', async ({ page }) => {
+  await page.getByRole('button', { name: 'Rename chart' }).click();
+  await page.getByRole('textbox', { name: 'Rename Chart' }).fill('Platform Team');
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  const picker = page.getByRole('combobox', { name: 'Select Active Chart' });
+  await expect(picker).toContainText('Platform Team');
+  await page.reload();
+  await expect(picker).toContainText('Platform Team');
+});
+
+test('fits a saved chart into the view when it is loaded', async ({ page }) => {
+  // A lone card is centred at its natural size, not blown up to fill the window.
+  const card = page.locator('[data-node-id="1"]');
+  await expect.poll(async () => Math.round((await card.boundingBox())?.width ?? 0)).toBe(300);
+
+  await page.getByTestId('csv-input').setInputFiles('actual.csv');
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await page.reload();
+  const cards = page.locator('.org-node');
+  await expect(cards).toHaveCount(48);
+  await expect
+    .poll(async () => {
+      const area = (await chart(page).boundingBox())!;
+      const boxes = await cards.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON() as DOMRect));
+      return boxes.filter(b => b.left < area.x || b.right > area.x + area.width || b.top < area.y || b.bottom > area.y + area.height).length;
+    })
+    .toBe(0);
+});
+
+test('uploads an image, shows it on the card and keeps it after a reload', async ({ page }) => {
+  const photo = await page.screenshot(); // any real, large PNG
+  await page.getByRole('button', { name: 'Edit John Doe' }).click();
+  const form = page.getByTestId('edit-member-form');
+  await form.getByLabel('Upload image').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: photo });
+  await expect(form.getByAltText('Uploaded image preview')).toBeVisible();
+  await form.getByRole('button', { name: 'Update Member' }).click();
+
+  await page.reload();
+  const avatar = page.locator('[data-node-id="1"] .org-node__avatar');
+  await expect(avatar).toHaveAttribute('src', /^data:image\/jpeg/);
+  // Shrunk to a thumbnail so it fits in localStorage.
+  expect(await avatar.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([128, 128]);
+  expect((await avatar.getAttribute('src'))!.length).toBeLessThan(20_000);
+});
+
+test('the toolbar is see-through glass with the chart passing underneath', async ({ page }) => {
+  const bar = page.getByRole('banner');
+  const style = await bar.evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backdropFilter]);
+  expect(style[0]).toContain('0.45');
+  expect(style[1]).toContain('blur');
+
+  // Drag the chart up until the card sits behind the toolbar.
+  const card = page.locator('[data-node-id="1"]');
+  const box = (await card.boundingBox())!;
+  const barBox = (await bar.boundingBox())!;
+  await page.mouse.move(100, 500);
+  await page.mouse.down();
+  await page.mouse.move(100, 500 - (box.y - barBox.y), { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => (await card.boundingBox())!.y).toBeLessThan(barBox.height);
+  // It is painted there, but the toolbar stays on top and takes the clicks.
+  const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.topbar'), [box.x + box.width / 2, barBox.height / 2]);
+  expect(hit).toBe(true);
+});
+
+test('the app icon loads in the top left', async ({ page }) => {
+  const icon = page.getByRole('banner').locator('img.brand__mark');
+  await expect.poll(() => icon.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  expect((await icon.boundingBox())!.x).toBeLessThan(40);
+});
+
+test('toolbar never overflows at common desktop and tablet widths', async ({ page }) => {
+  const bar = page.getByRole('banner');
+  // A long name is the worst case for the chart picker.
+  await page.getByRole('button', { name: 'Rename chart' }).click();
+  await page.getByRole('textbox', { name: 'Rename Chart' }).fill('Global Platform Engineering and Infrastructure Organisation');
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  // Both sides of every breakpoint.
+  for (const width of [1440, 1421, 1420, 1366, 1280, 1241, 1240, 1024, 1001, 1000, 768, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth), `${width}px`).toBe(true);
+  }
 });
 
 test('toolbar tooltips appear on hover and stay inside the window', async ({ page }) => {

@@ -103,3 +103,9 @@ describe('exportFilename', () => {
     expect(exportFilename(undefined, new Date(2026, 0, 2))).toBe('chart_2026-01-02.csv');
   });
 });
+
+describe('parseCSV quotes inside unquoted fields', () => {
+  it('keeps them as text instead of swallowing the rest of the file', () => {
+    expect(parseCSV('a,6" pipe,Bob "Bo" Lee\nb,c,  "d,e"')).toEqual([['a', '6" pipe', 'Bob "Bo" Lee'], ['b', 'c', '  d,e']]);
+  });
+});

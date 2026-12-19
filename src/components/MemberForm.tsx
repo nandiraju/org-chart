@@ -1,7 +1,8 @@
-import { useId, useState } from 'react';
-import { Edit2, Plus, UserPlus, X } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { Edit2, Plus, Upload, UserPlus, X } from 'lucide-react';
 import type { Member } from '../types';
 import { Dialog } from './Dialog';
+import { fileToAvatar } from '../lib/image';
 
 export interface MemberDraft {
   name: string;
@@ -32,14 +33,35 @@ export function MemberForm({ mode, initial, parentOptions, allowRoot, onSubmit, 
   const uid = useId();
   const isEdit = mode === 'edit';
   const titleId = `${uid}-title`;
+  const uploaded = draft.imageUrl.startsWith('data:');
+  const [reading, setReading] = useState(false);
+  const latestUpload = useRef(0);
 
   const update = (patch: Partial<MemberDraft>) => {
     setError(null);
     setDraft(d => ({ ...d, ...patch }));
   };
 
+  const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow picking the same file again
+    if (!file) return;
+    const ticket = ++latestUpload.current;
+    setReading(true);
+    setError(null);
+    try {
+      const imageUrl = await fileToAvatar(file);
+      if (ticket === latestUpload.current) update({ imageUrl });
+    } catch (err) {
+      if (ticket === latestUpload.current) setError((err as Error).message);
+    } finally {
+      if (ticket === latestUpload.current) setReading(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (reading) return;
     if (!draft.name.trim() || !draft.role.trim()) {
       setError('Name and role are required.');
       return;
@@ -83,7 +105,21 @@ export function MemberForm({ mode, initial, parentOptions, allowRoot, onSubmit, 
         </div>
         <div className="form-group">
           <label htmlFor={`${uid}-image`}>Image URL (Optional)</label>
-          <input id={`${uid}-image`} type="url" className="form-input" placeholder="https://example.com/photo.jpg" value={draft.imageUrl} maxLength={LIMITS.imageUrl} onChange={e => update({ imageUrl: e.target.value })} />
+          {/* An uploaded picture is stored as a long data: URL, which is not something to show in a text field. */}
+          <input id={`${uid}-image`} type="url" className="form-input" placeholder={uploaded ? 'Using the uploaded image. Type a URL to replace it.' : 'https://example.com/photo.jpg'} value={uploaded ? '' : draft.imageUrl} maxLength={LIMITS.imageUrl} onChange={e => update({ imageUrl: e.target.value })} />
+          <div className="photo-row">
+            {uploaded && <img src={draft.imageUrl} alt="Uploaded image preview" className="photo-row__preview" />}
+            <label className="btn-secondary photo-row__upload">
+              <Upload size={16} aria-hidden="true" />
+              {reading ? 'Processing...' : 'Upload image'}
+              <input type="file" accept="image/*" className="visually-hidden" onChange={upload} />
+            </label>
+            {uploaded && (
+              <button type="button" className="btn-secondary photo-row__remove" onClick={() => update({ imageUrl: '' })}>
+                Remove image
+              </button>
+            )}
+          </div>
         </div>
         <div className="form-group">
           <label htmlFor={`${uid}-details`}>Responsibilities &amp; Details (HTML Supported)</label>
@@ -106,7 +142,7 @@ export function MemberForm({ mode, initial, parentOptions, allowRoot, onSubmit, 
           <button type="button" className="btn-secondary" onClick={onCancel}>
             Cancel
           </button>
-          <button type="submit" className="btn-primary">
+          <button type="submit" className="btn-primary" disabled={reading}>
             {isEdit ? (
               'Update Member'
             ) : (

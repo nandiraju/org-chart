@@ -21,9 +21,9 @@ Each node in the chart represents a team member and provides several ways to exp
 - **Auto-Selection**: Clicking anywhere on a node's body will automatically select that member as the "Reports to" parent for the next member you add.
 
 ## Tech Stack
-
+****
 - **React 19**
 - **TypeScript**
-- **D3-Org-Chart**
+- **D3-Org-Chart******
 - **Lucide React** (Icons)
 - **Vite** (Build tool)
