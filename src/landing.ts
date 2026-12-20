@@ -168,3 +168,11 @@ downloadBtn?.addEventListener('click', () => {
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 });
+
+// ---------- Stick-figure mascot ----------
+// Loaded after the page, and not at all for readers who ask for reduced motion.
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const start = () => void import('./mascot/mascot').then(mascot => mascot.startMascot());
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
+}

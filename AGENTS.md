@@ -53,6 +53,7 @@ src/
   main.tsx                 # React entry point for /app/
   landing.ts               # Progressive enhancement for / (theme sync, layout preview, sample-team launcher, CSV copy/download)
   landing.css              # Dark & light theme styles for the / landing page
+  mascot/                  # Stick figure on the landing page: stickman.js (rig copied from the YearGreetings project), stickman.d.ts, mascot.ts
   indexHtml.test.ts        # Checks pre-paint theme scripts, Google Fonts, SEO metadata, JSON-LD, manifest, sitemap, and llms.txt across / and /app/
   types.ts                 # Member, SavedChart, Layout ('top'|'left'|'bottom'|'right'), Theme ('dark'|'light')
   index.css                # Design tokens + all styles. Dark theme = :root, light theme = [data-theme="light"]
@@ -70,6 +71,7 @@ src/
     csv.ts                 # RFC-4180 parse, export, exportFilename (local date); headers: id,parentId,name,role,imageUrl,details
     html.ts                # escapeHtml, renderDetails (DOMPurify), safeImageUrl, initials avatar fallback; memoizeBounded caches the pure, per-render helpers
     nodeTemplate.ts        # Node HTML (300x250), renderExpandButton, placeholderBullets
+    perch.ts               # Mascot geometry: which ledge to jump to and the jump arc
     seo.ts                 # Flagship document title and "%s — Org Chart" title template
     image.ts               # fileToAvatar: crops and shrinks an upload to a small JPEG data URL
   storage.ts             # localStorage keys, tolerant load (corrupt JSON gets backed up), saveCharts / saveCurrentChartId (separate writes), theme/layout persistence
@@ -141,6 +143,15 @@ actual.csv                 # Sample real-world data used by the e2e tests
   - The chart picker has a fixed width so long names cannot widen the bar. The e2e overflow test covers both sides of each breakpoint.
 - In full screen the top bar is hidden. The floating "Exit full screen" button restores it.
 - e2e checks that the bar stays on one row at 1440px without overflow, and that tooltips stay inside the window.
+
+## Landing page mascot
+- A stick figure perches on the elements listed in `PERCHES` (`mascot/mascot.ts`) and leaps to one in view as the reader scrolls. Decorative: `pointer-events: none`, `aria-hidden`.
+- `styleFor` (`lib/perch.ts`) picks the pose: moonwalks on wide things, swings by one or both hands under small thin ones, sits on the rest.
+- Poses must obey physics (the user asked): he hangs only by his hands, with his weight below the grip (`HANGS`), never by his feet.
+- Keep it quiet: no waving or attention-seeking gestures while idle (the user asked). Shirt is orange in both themes.
+- Loaded lazily after `load` (it brings GSAP), and not at all with `prefers-reduced-motion: reduce`. It must never reach the `/app/` bundle.
+- `mascot/stickman.js` is a plain-JS copy of another project's rig (only change: the added `armLen` parameter); change poses in `mascot.ts`, not the rig. Create it with `groundY: 0` (its default is 700).
+- Its layer covers `body` with `overflow: clip`, so it scrolls with the page and can't widen it.
 
 ## d3-org-chart gotchas
 - The library **mutates the data objects** you give it. Always pass copies (the wrapper already does).

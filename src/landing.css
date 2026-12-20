@@ -870,3 +870,32 @@ body {
     display: none;
   }
 }
+
+/* ---------- Stick-figure mascot (src/mascot) ---------- */
+body {
+  position: relative;
+}
+
+/* Covers the page so the figure scrolls with it; clips so it can never widen or lengthen the document. */
+.lp-mascot {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+  z-index: 30; /* under the sticky header */
+}
+
+.lp-mascot svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  /* A rim of page colour, so his ink limbs stay visible over dark and light things alike. */
+  filter: drop-shadow(0 0 1px var(--lp-bg)) drop-shadow(0 0 1px var(--lp-bg));
+}
+
+/* The rig's ground shadow makes no sense on a ledge. */
+.lp-mascot .stickman > ellipse {
+  display: none;
+}

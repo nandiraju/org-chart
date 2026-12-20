@@ -106,6 +106,48 @@ test('landing page at / previews layouts, syncs theme, and launches the sample t
   await expect(nodes(page)).toHaveCount(10);
 });
 
+test.describe('landing page mascot', () => {
+  const figure = (page: Page) => page.locator('.lp-mascot .sm-figure');
+  const sitting = (page: Page) => page.locator('.lp-mascot[data-state="sitting"]');
+
+  test('sits on the page and leaps to stay in view as the reader scrolls', async ({ page }) => {
+    await page.goto('/');
+    await expect(sitting(page)).toBeAttached();
+    await expect(figure(page)).toBeInViewport();
+    const size = () => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
+    const before = await size();
+
+    for (const top of [1500, 3000]) {
+      await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), top);
+      await expect(figure(page)).not.toBeInViewport();
+      await expect(figure(page)).toBeInViewport();
+      await expect(sitting(page)).toBeAttached();
+    }
+    expect(await size(), 'the figure must not stretch the page').toEqual(before);
+  });
+
+  test('walks along wide things and hangs from small ones', async ({ page }) => {
+    await page.goto('/');
+    const styles = new Set<string>();
+    await expect(sitting(page)).toBeAttached();
+    for (let top = 0; top < 4500 && styles.size < 3; top += 370) {
+      await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), top);
+      await page.waitForTimeout(400);
+      await expect(sitting(page)).toBeAttached();
+      styles.add((await page.locator('.lp-mascot').getAttribute('data-style')) ?? '');
+    }
+    expect(styles).toContain('walk');
+    expect(styles.size, 'more than one way of perching').toBeGreaterThan(1);
+  });
+
+  test('stays away when the reader asks for reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('.lp-mascot')).toHaveCount(0);
+  });
+});
+
 test('imports the sample CSV and draws every member as a connected tree', async ({ page }) => {
   await importSample(page);
   await expect(page).toHaveTitle('actual — Org Chart');
